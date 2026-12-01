@@ -5,7 +5,7 @@
 // =====================================================================
 (() => {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   const C = window.Calc;
   const $ = id => document.getElementById(id);
   const CFG = window.RECAUDO_CONFIG || {};
@@ -89,7 +89,7 @@
     if (!navigator.onLine) return;
     const { data, error } = await sb.rpc('mi_cuenta');
     if (error) { if (!esRed(error)) console.warn(error); return; }
-    S.cuenta = data; guardarLocal(); pintarCuenta();
+    S.cuenta = data; guardarLocal(); pintarCuenta(); if (S.view === 'inicio') pintarInicio();
   }
 
   function encolar(op) { S.queue.push(op); guardarLocal(); vaciarCola(); }
@@ -174,6 +174,12 @@
   }
 
   function abrirCuenta() {
+    pintarHojaCuenta();
+    abrir('dlgCuenta');
+    // trae el estado y el precio actualizados del servidor y repinta
+    refrescarCuenta().then(() => { if ($('dlgCuenta').open) pintarHojaCuenta(); });
+  }
+  function pintarHojaCuenta() {
     const c = S.cuenta || {}; const app = c.app || {};
     const pill = $('cEstado');
     const est = { prueba: 'Prueba gratis', activo: 'Suscripción activa', vencido: 'Cuenta vencida', suspendido: 'Cuenta suspendida', admin: 'Administrador' }[c.estado] || 'Sin conexión';
@@ -191,7 +197,6 @@
     const msg = `Hola! Quiero activar mi cuenta de ${app.nombre || 'Recaudo'}. Mi email es ${c.email || S.user?.email || ''}`;
     $('cWa').hidden = !wa;
     $('cWa').href = `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
-    abrir('dlgCuenta');
   }
 
   // ------------------------------------------------------------------

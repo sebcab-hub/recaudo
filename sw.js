@@ -1,6 +1,6 @@
 // Service worker: guarda los archivos de la app para que abra sin señal.
 // Los datos van a Supabase (no se cachean acá). Subí el número al publicar cambios.
-const CACHE = 'recaudo-v1';
+const CACHE = 'recaudo-v2';
 const ASSETS = ['./', 'index.html', 'app.js', 'calc.js', 'config.js', 'styles.css', 'vendor/supabase.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
