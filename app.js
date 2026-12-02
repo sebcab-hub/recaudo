@@ -5,7 +5,7 @@
 // =====================================================================
 (() => {
   'use strict';
-  const VERSION = '1.0.1';
+  const VERSION = '1.1.0';
   const C = window.Calc;
   const $ = id => document.getElementById(id);
   const CFG = window.RECAUDO_CONFIG || {};
@@ -56,40 +56,89 @@
   const esRed = e => e && !e.code && /fetch|network|load failed|timeout|abort/i.test(e.message || String(e));
   const esPermiso = e => e && (e.code === '42501' || /row-level security|permission/i.test(e.message || ''));
 
-  async function traerTodo(tabla, cols) {
+  async function traerTodo(tabla, cols, filtro) {
     const out = []; const N = 1000;
     for (let i = 0; ; i += N) {
-      const { data, error } = await sb.from(tabla).select(cols).range(i, i + N - 1);
+      let q = sb.from(tabla).select(cols);
+      if (filtro) q = filtro(q);
+      const { data, error } = await q.range(i, i + N - 1);
       if (error) throw error;
       out.push(...data);
       if (data.length < N) return out;
     }
   }
 
-  async function descargar() {
+  const COLS_ING = 'fecha,uber,cabify,horas,viajes';
+  const COLS_FIJ = 'id,nombre,monto,periodo,orden,creado';
+  const COLS_GAS = 'id,fecha,categoria,monto,nota,creado';
+  const COLS_AJU = 'objetivo,dias_trabajo,vehiculo';
+  const mapIng = r => ({ uber: +r.uber, cabify: +r.cabify, horas: r.horas == null ? null : +r.horas, viajes: r.viajes });
+  const mapAju = a => ({ objetivo: +a.objetivo, dias_trabajo: a.dias_trabajo, vehiculo: a.vehiculo || null });
+  const ordenFijos = l => l.sort((a, b) => (a.orden || 0) - (b.orden || 0) || String(a.creado).localeCompare(String(b.creado)));
+  const DIA_MS = 864e5;
+
+  // Trae los datos del servidor. Normalmente solo lo que cambió desde la última vez
+  // (incremental); una descarga completa la primera vez, una vez por semana o a pedido.
+  async function descargar(completo) {
     if (!navigator.onLine || S.queue.length) return false;
-    const [ing, fij, gas, aj] = await Promise.all([
-      traerTodo('ingresos', 'fecha,uber,cabify,horas,viajes'),
-      traerTodo('gastos_fijos', 'id,nombre,monto,periodo,orden,creado'),
-      traerTodo('gastos', 'id,fecha,categoria,monto,nota,creado'),
-      sb.from('ajustes').select('objetivo,dias_trabajo,vehiculo').maybeSingle()
+    if (!S.cuentaAt || Date.now() - S.cuentaAt > 5000) await refrescarCuenta();
+    const ahora = S.cuenta && S.cuenta.ahora;          // hora del servidor
+    const sync = S.data.sync || {};
+    const incremental = !completo && ahora && sync.desde && sync.completo &&
+      (Date.parse(ahora) - Date.parse(sync.completo)) < 7 * DIA_MS;
+
+    if (!incremental) {
+      const [ing, fij, gas, aj] = await Promise.all([
+        traerTodo('ingresos', COLS_ING),
+        traerTodo('gastos_fijos', COLS_FIJ),
+        traerTodo('gastos', COLS_GAS),
+        sb.from('ajustes').select(COLS_AJU).maybeSingle()
+      ]);
+      if (S.queue.length) return false; // se cargó algo mientras descargábamos
+      if (aj.error) throw aj.error;
+      const d = vacio();
+      for (const r of ing) d.ingresos[r.fecha] = mapIng(r);
+      d.fijos = ordenFijos(fij.map(f => ({ ...f, monto: +f.monto })));
+      d.gastos = gas.map(g => ({ ...g, monto: +g.monto }));
+      if (aj.data) d.ajustes = mapAju(aj.data);
+      d.sync = { desde: ahora || null, completo: ahora || null };
+      S.data = d; guardarLocal();
+      return true;
+    }
+
+    // incremental: 2 minutos de margen hacia atrás por seguridad (los cambios repetidos no molestan)
+    const desde = new Date(Date.parse(sync.desde) - 120000).toISOString();
+    const nuevos = q => q.gt('actualizado', desde);
+    const [ing, fij, gas, aj, del] = await Promise.all([
+      traerTodo('ingresos', COLS_ING, nuevos),
+      traerTodo('gastos_fijos', COLS_FIJ, nuevos),
+      traerTodo('gastos', COLS_GAS, nuevos),
+      sb.from('ajustes').select(COLS_AJU).gt('actualizado', desde).maybeSingle(),
+      traerTodo('eliminados', 'tabla,clave', q => q.gt('momento', desde))
     ]);
-    if (S.queue.length) return false; // se cargó algo mientras descargábamos
-    const d = vacio();
-    for (const r of ing) d.ingresos[r.fecha] = { uber: +r.uber, cabify: +r.cabify, horas: r.horas == null ? null : +r.horas, viajes: r.viajes };
-    d.fijos = fij.map(f => ({ ...f, monto: +f.monto })).sort((a, b) => a.orden - b.orden || a.creado.localeCompare(b.creado));
-    d.gastos = gas.map(g => ({ ...g, monto: +g.monto }));
+    if (S.queue.length) return false;
     if (aj.error) throw aj.error;
-    if (aj.data) d.ajustes = { objetivo: +aj.data.objetivo, dias_trabajo: aj.data.dias_trabajo, vehiculo: aj.data.vehiculo || null };
-    S.data = d; guardarLocal();
-    return true;
+    const d = S.data;
+    for (const e of del) {
+      if (e.tabla === 'ingresos') delete d.ingresos[e.clave];
+      else if (e.tabla === 'gastos') d.gastos = d.gastos.filter(g => g.id !== e.clave);
+      else if (e.tabla === 'gastos_fijos') d.fijos = d.fijos.filter(f => f.id !== e.clave);
+    }
+    for (const r of ing) d.ingresos[r.fecha] = mapIng(r);
+    for (const f of fij) { const x = { ...f, monto: +f.monto }; const i = d.fijos.findIndex(y => y.id === x.id); if (i >= 0) d.fijos[i] = x; else d.fijos.push(x); }
+    ordenFijos(d.fijos);
+    for (const g of gas) { const x = { ...g, monto: +g.monto }; const i = d.gastos.findIndex(y => y.id === x.id); if (i >= 0) d.gastos[i] = x; else d.gastos.push(x); }
+    if (aj.data) d.ajustes = mapAju(aj.data);
+    d.sync = { desde: ahora, completo: sync.completo };
+    guardarLocal();
+    return ing.length + fij.length + gas.length + del.length + (aj.data ? 1 : 0) > 0;
   }
 
   async function refrescarCuenta() {
     if (!navigator.onLine) return;
     const { data, error } = await sb.rpc('mi_cuenta');
     if (error) { if (!esRed(error)) console.warn(error); return; }
-    S.cuenta = data; guardarLocal(); pintarCuenta(); if (S.view === 'inicio') pintarInicio();
+    S.cuenta = data; S.cuentaAt = Date.now(); guardarLocal(); pintarCuenta(); if (S.view === 'inicio') pintarInicio();
   }
 
   function encolar(op) { S.queue.push(op); guardarLocal(); vaciarCola(); }
@@ -680,7 +729,7 @@
   });
   $('btnSync').addEventListener('click', async () => {
     await vaciarCola();
-    try { if (await descargar()) toast('Datos sincronizados'); else toast(navigator.onLine ? 'Hay cambios por subir, reintentando…' : 'Sin conexión'); } catch (e) { toast('No se pudo sincronizar'); }
+    try { if (await descargar(true)) toast('Datos sincronizados'); else toast(navigator.onLine ? 'Hay cambios por subir, reintentando…' : 'Sin conexión'); } catch (e) { toast('No se pudo sincronizar'); }
     await refrescarCuenta(); pintar();
   });
   $('btnSalir').addEventListener('click', async () => {
