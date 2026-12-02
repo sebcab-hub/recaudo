@@ -117,8 +117,21 @@ Deno.serve(async (req) => {
     const user = u.user;
 
     const { data: cfg } = await db.from('config_app').select('*').eq('id', 1).single();
-    if (!cfg?.mp_activo || !TOKEN) return json({ error: 'El pago con Mercado Pago todavía no está habilitado.' }, 400);
     const { data: perfil } = await db.from('perfiles').select('*').eq('id', user.id).single();
+
+    // verificación de la conexión (solo administradores, desde el panel)
+    if (body.accion === 'verificar') {
+      if (perfil?.rol !== 'admin') return json({ error: 'Solo administradores' }, 403);
+      if (!TOKEN) return json({ token: false, firma: !!SECRETO, activo: !!cfg?.mp_activo });
+      try {
+        const yo = await mp('/users/me');
+        return json({ token: true, prueba: TOKEN.startsWith('TEST-'), cuenta: yo.nickname ?? yo.email ?? String(yo.id), pais: yo.site_id, firma: !!SECRETO, activo: !!cfg?.mp_activo });
+      } catch (e: any) {
+        return json({ token: false, error: 'Mercado Pago rechazó el Access Token: ' + (e?.detalle?.message ?? e?.message), firma: !!SECRETO, activo: !!cfg?.mp_activo });
+      }
+    }
+
+    if (!cfg?.mp_activo || !TOKEN) return json({ error: 'El pago con Mercado Pago todavía no está habilitado.' }, 400);
 
     if (body.accion === 'suscribir') {
       const email = String(body.email ?? user.email ?? '').trim().toLowerCase();
