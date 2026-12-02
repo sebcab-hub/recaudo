@@ -162,4 +162,13 @@ begin
 end $$;
 grant execute on function public.admin_usuarios() to authenticated;
 
+-- ---------------------------------------------------------------------
+-- 4) Permisos del rol del servidor (Edge Functions). Los proyectos nuevos no los dan solos.
+-- ---------------------------------------------------------------------
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
+
 select 'Migración 003 OK' as resultado;
