@@ -5,7 +5,7 @@
 // =====================================================================
 (() => {
   'use strict';
-  const VERSION = '1.2.0';
+  const VERSION = '1.2.1';
   const C = window.Calc;
   const $ = id => document.getElementById(id);
   const CFG = window.RECAUDO_CONFIG || {};
@@ -571,7 +571,7 @@
     $('rKm').textContent = p.ing.km ? fmtNum(p.ing.km) : '–';
     $('rKmSub').textContent = p.ing.porKm ? `${fmt(p.ing.porKm)} por km` : '';
     $('rEnergiaKm').textContent = p.energiaPorKm != null ? fmtDec(p.energiaPorKm) : '–';
-    $('btnPdf').hidden = S.rPer !== 'mes';
+    { const d = C.parse(C.inicioMes(S.rRef)); $('btnPdf').textContent = `📄 Resumen de ${MESES[d.getMonth()]} en PDF`; }
     grafico(a, b);
 
     // detalle
@@ -597,11 +597,13 @@
     const m = e.target.closest('[data-mes]'); if (m) { S.rPer = 'mes'; S.rRef = m.dataset.mes; pintarResumen(); }
   });
 
-  $('btnPdf').addEventListener('click', async () => {
-    const btn = $('btnPdf'); const txt = btn.textContent;
+  $('btnPdf').addEventListener('click', () => generarPdf($('btnPdf'), C.inicioMes(S.rRef)));
+  $('btnPdfInicio').addEventListener('click', () => generarPdf($('btnPdfInicio'), C.inicioMes(hoyISO())));
+  async function generarPdf(btn, mesIni) {
+    const txt = btn.textContent;
     btn.disabled = true; btn.textContent = 'Generando PDF…';
     try {
-      const { blob, archivo, titulo } = await window.RecaudoPDF.generar({ data: S.data, cuenta: S.cuenta, mesIni: C.inicioMes(S.rRef) });
+      const { blob, archivo, titulo } = await window.RecaudoPDF.generar({ data: S.data, cuenta: S.cuenta, mesIni });
       const file = new File([blob], archivo, { type: 'application/pdf' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try { await navigator.share({ files: [file], title: titulo }); return; }
@@ -613,7 +615,7 @@
     } catch (e) {
       console.error(e); toast(navigator.onLine ? 'No se pudo generar el PDF' : 'Para el primer PDF necesitás conexión');
     } finally { btn.disabled = false; btn.textContent = txt; }
-  });
+  }
 
   function grafico(a, b) {
     const box = $('rChart');
