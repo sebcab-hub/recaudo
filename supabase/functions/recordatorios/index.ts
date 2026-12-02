@@ -20,7 +20,16 @@ const cors = {
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+// clave de servidor: sistema nuevo (SUPABASE_SECRET_KEYS) o el anterior (SERVICE_ROLE_KEY)
+function claveServidor(): string {
+  try {
+    const j = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}');
+    const v = j.default ?? Object.values(j)[0];
+    if (v) return String(v);
+  } catch { /* sin claves nuevas */ }
+  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+}
+const db = createClient(Deno.env.get('SUPABASE_URL')!, claveServidor(), {
   auth: { persistSession: false },
 });
 
