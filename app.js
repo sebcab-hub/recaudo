@@ -5,7 +5,7 @@
 // =====================================================================
 (() => {
   'use strict';
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const C = window.Calc;
   const $ = id => document.getElementById(id);
   const CFG = window.RECAUDO_CONFIG || {};
@@ -15,6 +15,8 @@
 
   const fmt = n => '$ ' + Math.round(Number(n) || 0).toLocaleString('es-UY');
   const fmtS = n => (n < 0 ? '− ' : '') + fmt(Math.abs(n));
+  const fmtNum = n => (Math.round(Number(n) * 10) / 10).toLocaleString('es-UY');
+  const fmtDec = n => '$ ' + (Math.round(Number(n) * 100) / 100).toLocaleString('es-UY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
   const hoyISO = () => C.iso(new Date());
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -68,12 +70,12 @@
     }
   }
 
-  const COLS_ING = 'fecha,uber,cabify,horas,viajes';
+  const COLS_ING = 'fecha,uber,cabify,horas,viajes,km';
   const COLS_FIJ = 'id,nombre,monto,periodo,orden,creado';
   const COLS_GAS = 'id,fecha,categoria,monto,nota,creado';
-  const COLS_AJU = 'objetivo,dias_trabajo,vehiculo';
-  const mapIng = r => ({ uber: +r.uber, cabify: +r.cabify, horas: r.horas == null ? null : +r.horas, viajes: r.viajes });
-  const mapAju = a => ({ objetivo: +a.objetivo, dias_trabajo: a.dias_trabajo, vehiculo: a.vehiculo || null });
+  const COLS_AJU = 'objetivo,dias_trabajo,vehiculo,recordatorio';
+  const mapIng = r => ({ uber: +r.uber, cabify: +r.cabify, horas: r.horas == null ? null : +r.horas, viajes: r.viajes, km: r.km == null ? null : +r.km });
+  const mapAju = a => ({ objetivo: +a.objetivo, dias_trabajo: a.dias_trabajo, vehiculo: a.vehiculo || null, recordatorio: a.recordatorio || null });
   const ordenFijos = l => l.sort((a, b) => (a.orden || 0) - (b.orden || 0) || String(a.creado).localeCompare(String(b.creado)));
   const DIA_MS = 864e5;
 
@@ -246,7 +248,40 @@
     const msg = `Hola! Quiero activar mi cuenta de ${app.nombre || 'Recaudo'}. Mi email es ${c.email || S.user?.email || ''}`;
     $('cWa').hidden = !wa;
     $('cWa').href = `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
+    const mpActivo = !!app.mp_activo && c.estado !== 'admin';
+    $('cMp').hidden = !mpActivo;
+    if (mpActivo) {
+      const auto = c.mp_estado === 'authorized';
+      $('cMpOk').hidden = !auto;
+      $('cMpAlta').hidden = auto;
+      if (!$('cMpEmail').value) $('cMpEmail').value = c.email || (S.user && S.user.email) || '';
+      $('cRefrescar').hidden = auto;
+    } else $('cRefrescar').hidden = false;
   }
+  async function llamarMp(cuerpo) {
+    const { data, error } = await sb.functions.invoke('mercadopago', { body: cuerpo });
+    if (error) {
+      let msg = 'No se pudo conectar con Mercado Pago';
+      try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch {}
+      throw new Error(msg);
+    }
+    return data;
+  }
+  $('cMpBtn').addEventListener('click', async () => {
+    const btn = $('cMpBtn'); const txt = btn.textContent;
+    const email = $('cMpEmail').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Escribí el email de tu cuenta de Mercado Pago'); return; }
+    btn.disabled = true; btn.textContent = 'Abriendo Mercado Pago…';
+    try {
+      const r = await llamarMp({ accion: 'suscribir', email });
+      if (r && r.url) location.href = r.url; else throw new Error('Mercado Pago no devolvió el link de pago');
+    } catch (e) { toast(e.message); btn.disabled = false; btn.textContent = txt; }
+  });
+  $('cMpCancelar').addEventListener('click', async () => {
+    if (!confirm('¿Cancelar el débito automático? Vas a poder usar la app hasta el día que ya tenés pago.')) return;
+    try { await llamarMp({ accion: 'cancelar' }); await refrescarCuenta(); pintarHojaCuenta(); toast('Débito automático cancelado'); }
+    catch (e) { toast(e.message); }
+  });
 
   // ------------------------------------------------------------------
   // Utilidades de UI
@@ -403,6 +438,11 @@
     $('sHora').textContent = m.ing.porHora ? fmt(m.ing.porHora) : '–';
     $('sViaje').textContent = m.ing.porViaje ? fmt(m.ing.porViaje) : '–';
     $('sDias').textContent = m.ing.dias;
+    const pm = C.periodo(S.data, m.ini, m.fin);
+    $('sKm').textContent = m.ing.porKm ? fmt(m.ing.porKm) : '–';
+    $('sKmSub').textContent = m.ing.km ? `${fmtNum(m.ing.km)} km este mes` : 'cargá los km del día';
+    $('sEnergiaKm').textContent = pm.energiaPorKm != null ? fmtDec(pm.energiaPorKm) : '–';
+    $('sEnergiaKmSub').textContent = pm.energiaPorKm != null ? (S.data.ajustes.vehiculo === 'combustible' ? 'combustible' : (S.data.ajustes.vehiculo === 'hibrido' ? 'carga + combustible' : 'carga eléctrica')) : '';
     $('mNota').textContent = m.varEst > m.vari.total
       ? `Para la meta estimo ${fmt(m.varEst)} de gastos del mes (tu promedio de ${S.data.ajustes.vehiculo === 'combustible' ? 'combustible' : (S.data.ajustes.vehiculo === 'hibrido' ? 'carga, combustible' : 'cargas')}, lavados, etc.); llevás ${fmt(m.vari.total)}.`
       : '';
@@ -427,6 +467,7 @@
     $('iCabify').value = r ? v(r.cabify) : '';
     $('iHoras').value = r ? v(r.horas) : '';
     $('iViajes').value = r && r.viajes ? r.viajes : '';
+    $('iKm').value = r ? v(r.km) : '';
     $('btnBorrarDia').hidden = !r;
     $('btnGuardarDia').textContent = r ? 'Actualizar' : 'Guardar';
     totalCarga();
@@ -453,13 +494,14 @@
     e.preventDefault();
     if (bloqueado()) return;
     const leer = (id, entero) => { const t = $(id).value.trim(); if (!t) return 0; const n = C.parseMonto(t); return Number.isNaN(n) ? NaN : (entero ? Math.round(n) : n); };
-    const uber = leer('iUber'), cabify = leer('iCabify'), horas = leer('iHoras'), viajes = leer('iViajes', true);
-    if ([uber, cabify, horas, viajes].some(Number.isNaN)) { toast('Revisá los números: hay un valor que no entiendo'); return; }
+    const uber = leer('iUber'), cabify = leer('iCabify'), horas = leer('iHoras'), viajes = leer('iViajes', true), km = leer('iKm');
+    if ([uber, cabify, horas, viajes, km].some(Number.isNaN)) { toast('Revisá los números: hay un valor que no entiendo'); return; }
     if (horas > 24) { toast('Las horas no pueden ser más de 24'); return; }
+    if (km > 2000) { toast('Revisá los kilómetros: el máximo es 2.000 por día'); return; }
     if (!uber && !cabify) { toast('Cargá al menos un ingreso de Uber o Cabify'); return; }
     const antes = C.metricasMes(S.data, hoyISO());
-    const row = { fecha: S.fecha, uber, cabify, horas: horas || null, viajes: viajes || null };
-    S.data.ingresos[S.fecha] = { uber, cabify, horas: row.horas, viajes: row.viajes };
+    const row = { fecha: S.fecha, uber, cabify, horas: horas || null, viajes: viajes || null, km: km || null };
+    S.data.ingresos[S.fecha] = { uber, cabify, horas: row.horas, viajes: row.viajes, km: row.km };
     encolar({ t: 'ingreso', row });
     const m = C.metricasMes(S.data, hoyISO());
     let t = `Guardado: ${fmt(uber + cabify)}`;
@@ -526,6 +568,10 @@
     $('rProm').textContent = p.ing.dias ? fmt(p.ing.promDia) : '–';
     $('rHora').textContent = p.ing.porHora ? fmt(p.ing.porHora) : '–';
     $('rViaje').textContent = p.ing.porViaje ? fmt(p.ing.porViaje) : '–';
+    $('rKm').textContent = p.ing.km ? fmtNum(p.ing.km) : '–';
+    $('rKmSub').textContent = p.ing.porKm ? `${fmt(p.ing.porKm)} por km` : '';
+    $('rEnergiaKm').textContent = p.energiaPorKm != null ? fmtDec(p.energiaPorKm) : '–';
+    $('btnPdf').hidden = S.rPer !== 'mes';
     grafico(a, b);
 
     // detalle
@@ -541,7 +587,7 @@
     } else {
       $('rListTitle').textContent = 'Detalle';
       const dias = Object.keys(S.data.ingresos).filter(d => d >= a && d <= b).sort().reverse();
-      html = dias.map(d => { const x = S.data.ingresos[d]; return `<button class="item" data-f="${d}" type="button"><span class="ic">🚗</span><span class="tx"><b>${cap(fechaCorta(d))}</b><small>Uber ${fmt(x.uber)} · Cabify ${fmt(x.cabify)}${x.horas ? ' · ' + String(x.horas).replace('.', ',') + ' h' : ''}${x.viajes ? ' · ' + x.viajes + ' viajes' : ''}</small></span><span class="am">${fmt(C.totalDia(x))}</span></button>`; }).join('');
+      html = dias.map(d => { const x = S.data.ingresos[d]; return `<button class="item" data-f="${d}" type="button"><span class="ic">🚗</span><span class="tx"><b>${cap(fechaCorta(d))}</b><small>Uber ${fmt(x.uber)} · Cabify ${fmt(x.cabify)}${x.horas ? ' · ' + String(x.horas).replace('.', ',') + ' h' : ''}${x.viajes ? ' · ' + x.viajes + ' viajes' : ''}${x.km ? ' · ' + fmtNum(x.km) + ' km' : ''}</small></span><span class="am">${fmt(C.totalDia(x))}</span></button>`; }).join('');
       html += p.vari.items.map(g => `<div class="item warn"><span class="ic">${CATS[g.categoria][0]}</span><span class="tx"><b>${CATS[g.categoria][1]}</b><small>${cap(fechaCorta(g.fecha))}${g.nota ? ' · ' + esc(g.nota) : ''}</small></span><span class="am">− ${fmt(g.monto)}</span></div>`).join('');
     }
     $('rList').innerHTML = html || '<div class="empty">Sin movimientos en este período.</div>';
@@ -549,6 +595,24 @@
   $('rList').addEventListener('click', e => {
     const f = e.target.closest('[data-f]'); if (f) { S.fecha = f.dataset.f; ir('cargar'); return; }
     const m = e.target.closest('[data-mes]'); if (m) { S.rPer = 'mes'; S.rRef = m.dataset.mes; pintarResumen(); }
+  });
+
+  $('btnPdf').addEventListener('click', async () => {
+    const btn = $('btnPdf'); const txt = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Generando PDF…';
+    try {
+      const { blob, archivo, titulo } = await window.RecaudoPDF.generar({ data: S.data, cuenta: S.cuenta, mesIni: C.inicioMes(S.rRef) });
+      const file = new File([blob], archivo, { type: 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: titulo }); return; }
+        catch (e) { if (e && e.name === 'AbortError') return; }
+      }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = archivo; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast('PDF descargado');
+    } catch (e) {
+      console.error(e); toast(navigator.onLine ? 'No se pudo generar el PDF' : 'Para el primer PDF necesitás conexión');
+    } finally { btn.disabled = false; btn.textContent = txt; }
   });
 
   function grafico(a, b) {
@@ -683,6 +747,39 @@
   });
 
   // ------------------------------------------------------------------
+  // NOTIFICACIONES (recordatorio diario)
+  // ------------------------------------------------------------------
+  const pushSoportado = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  function claveABytes(b64) {
+    const pad = '='.repeat((4 - b64.length % 4) % 4);
+    const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(raw, ch => ch.charCodeAt(0));
+  }
+  async function activarPush() {
+    if (!pushSoportado()) throw new Error('Este celular no permite notificaciones desde aquí. En iPhone, primero agregá la app a la pantalla de inicio.');
+    if (!navigator.onLine) throw new Error('Necesitás conexión para activar el recordatorio');
+    const permiso = await Notification.requestPermission();
+    if (permiso !== 'granted') throw new Error('Sin permiso de notificaciones no podemos recordarte. Podés habilitarlo en la configuración del navegador.');
+    const reg = await navigator.serviceWorker.ready;
+    const r = await fetch(CFG.SUPABASE_URL + '/functions/v1/recordatorios', { headers: { apikey: CFG.SUPABASE_ANON_KEY } });
+    const { clave } = await r.json();
+    if (!clave) throw new Error('No se pudo activar el recordatorio');
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveABytes(clave) });
+    const j = sub.toJSON();
+    const { error } = await sb.from('push_suscripciones').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_id: S.user.id });
+    if (error) throw new Error('No se pudo activar el recordatorio');
+  }
+  async function desactivarPush() {
+    if (!pushSoportado()) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg && await reg.pushManager.getSubscription();
+    if (!sub) return;
+    await sb.from('push_suscripciones').delete().eq('endpoint', sub.endpoint);
+    await sub.unsubscribe();
+  }
+
+  // ------------------------------------------------------------------
   // AJUSTES
   // ------------------------------------------------------------------
   let diasSel = [], vehSel = null;
@@ -694,6 +791,10 @@
   function abrirAjustes() {
     $('sObjetivo').value = Math.round(S.data.ajustes.objetivo).toLocaleString('es-UY');
     diasSel = [...(S.data.ajustes.dias_trabajo || [])]; vehSel = S.data.ajustes.vehiculo || null; pintarDias();
+    $('sRecOn').checked = !!S.data.ajustes.recordatorio;
+    $('sRecHora').value = S.data.ajustes.recordatorio || '21:00';
+    $('sRecHora').disabled = !$('sRecOn').checked;
+    if (!pushSoportado()) $('sRecInfo').textContent = 'Este celular no permite notificaciones desde aquí. En iPhone, primero agregá la app a la pantalla de inicio.';
     $('sNombre').value = (S.cuenta && S.cuenta.nombre) || '';
     $('sTel').value = (S.cuenta && S.cuenta.telefono) || '';
     $('sEmail').textContent = S.user ? S.user.email : '';
@@ -703,14 +804,24 @@
   }
   $('btnAjustes').addEventListener('click', abrirAjustes);
   $('sDiasT').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = +b.dataset.d; diasSel = diasSel.includes(d) ? diasSel.filter(x => x !== d) : [...diasSel, d].sort(); pintarDias(); });
-  $('btnGuardarAjustes').addEventListener('click', () => {
+  $('sRecOn').addEventListener('change', () => { $('sRecHora').disabled = !$('sRecOn').checked; });
+  $('btnGuardarAjustes').addEventListener('click', async () => {
     if (bloqueado()) return;
     const obj = C.parseMonto($('sObjetivo').value);
     if (Number.isNaN(obj)) { toast('Revisá el objetivo'); return; }
     if (!diasSel.length) { toast('Elegí al menos un día de trabajo'); return; }
-    S.data.ajustes = { objetivo: obj, dias_trabajo: diasSel, vehiculo: vehSel };
-    encolar({ t: 'ajustes', row: { objetivo: obj, dias_trabajo: diasSel, vehiculo: vehSel } });
-    cerrar('dlgAjustes'); toast(`Objetivo del mes: ${fmt(obj)}`);
+    let recordatorio = $('sRecOn').checked ? ($('sRecHora').value || '21:00') : null;
+    const antes = S.data.ajustes.recordatorio || null;
+    if (recordatorio && !antes) {
+      try { await activarPush(); }
+      catch (e) { toast(String(e.message || e)); recordatorio = null; $('sRecOn').checked = false; $('sRecHora').disabled = true; return; }
+    } else if (!recordatorio && antes) {
+      desactivarPush().catch(() => {});
+    }
+    S.data.ajustes = { objetivo: obj, dias_trabajo: diasSel, vehiculo: vehSel, recordatorio };
+    encolar({ t: 'ajustes', row: { objetivo: obj, dias_trabajo: diasSel, vehiculo: vehSel, recordatorio } });
+    cerrar('dlgAjustes');
+    toast(recordatorio && !antes ? `Listo: te recordamos a las ${recordatorio}` : `Objetivo del mes: ${fmt(obj)}`);
     S.prevCumplido = null; pintar();
   });
   $('btnGuardarPerfil').addEventListener('click', async () => {
@@ -735,15 +846,16 @@
   $('btnSalir').addEventListener('click', async () => {
     if (S.queue.length && !confirm(`Tenés ${plural(S.queue.length, 'cambio', 'cambios')} sin subir. Si cerrás sesión ahora se pierden. ¿Cerrar igual?`)) return;
     const uid = S.user.id;
+    await desactivarPush().catch(() => {});
     await sb.auth.signOut().catch(() => {});
     ['.data', '.queue', '.cuenta'].forEach(k => localStorage.removeItem(`recaudo.${uid}${k}`));
     location.reload();
   });
   $('btnExport').addEventListener('click', () => {
-    const filas = [['tipo', 'fecha', 'uber', 'cabify', 'total', 'horas', 'viajes', 'categoria', 'monto', 'nota']];
-    Object.keys(S.data.ingresos).sort().forEach(f => { const x = S.data.ingresos[f]; filas.push(['ingreso', f, x.uber, x.cabify, C.totalDia(x), x.horas || '', x.viajes || '', '', '', '']); });
-    [...S.data.gastos].sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach(g => filas.push(['gasto', g.fecha, '', '', '', '', '', g.categoria, g.monto, g.nota || '']));
-    S.data.fijos.forEach(f => filas.push(['gasto_fijo_' + f.periodo, '', '', '', '', '', '', f.nombre, f.monto, '']));
+    const filas = [['tipo', 'fecha', 'uber', 'cabify', 'total', 'horas', 'viajes', 'km', 'categoria', 'monto', 'nota']];
+    Object.keys(S.data.ingresos).sort().forEach(f => { const x = S.data.ingresos[f]; filas.push(['ingreso', f, x.uber, x.cabify, C.totalDia(x), x.horas || '', x.viajes || '', x.km || '', '', '', '']); });
+    [...S.data.gastos].sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach(g => filas.push(['gasto', g.fecha, '', '', '', '', '', '', g.categoria, g.monto, g.nota || '']));
+    S.data.fijos.forEach(f => filas.push(['gasto_fijo_' + f.periodo, '', '', '', '', '', '', '', f.nombre, f.monto, '']));
     const csv = '﻿' + filas.map(r => r.map(v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(';')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `recaudo-${hoyISO()}.csv`; a.click();
@@ -852,5 +964,6 @@
   }
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (/[?&]cargar=hoy/.test(location.search)) { S.view = 'cargar'; S.fecha = hoyISO(); history.replaceState(null, '', location.pathname); }
   arranque();
 })();

@@ -37,7 +37,7 @@
 
   // Ingresos de un rango (fechas ISO inclusive)
   function ingresosRango(ingresos, desde, hasta) {
-    const r = { uber: 0, cabify: 0, total: 0, horas: 0, viajes: 0, dias: 0, totalConHoras: 0, totalConViajes: 0, mejor: null };
+    const r = { uber: 0, cabify: 0, total: 0, horas: 0, viajes: 0, km: 0, dias: 0, totalConHoras: 0, totalConViajes: 0, totalConKm: 0, mejor: null };
     for (const f in ingresos) {
       if (f < desde || f > hasta) continue;
       const x = ingresos[f]; const t = totalDia(x);
@@ -45,10 +45,12 @@
       if (t > 0) r.dias++;
       if (num(x.horas) > 0) { r.horas += num(x.horas); r.totalConHoras += t; }
       if (num(x.viajes) > 0) { r.viajes += num(x.viajes); r.totalConViajes += t; }
+      if (num(x.km) > 0) { r.km += num(x.km); r.totalConKm += t; }
       if (!r.mejor || t > r.mejor.total) r.mejor = { fecha: f, total: t };
     }
     r.porHora = r.horas > 0 ? r.totalConHoras / r.horas : null;
     r.porViaje = r.viajes > 0 ? r.totalConViajes / r.viajes : null;
+    r.porKm = r.km > 0 ? r.totalConKm / r.km : null;
     r.promDia = r.dias > 0 ? r.total / r.dias : 0;
     return r;
   }
@@ -74,7 +76,9 @@
     const ing = ingresosRango(data.ingresos, desde, hasta);
     const vari = variablesRango(data.gastos, desde, hasta);
     const fijos = fijosRango(data.fijos, desde, hasta);
-    return { desde, hasta, ing, vari, fijos, gastos: fijos + vari.total, ganancia: ing.total - fijos - vari.total };
+    const energia = (vari.porCat.carga || 0) + (vari.porCat.combustible || 0);
+    return { desde, hasta, ing, vari, fijos, gastos: fijos + vari.total, ganancia: ing.total - fijos - vari.total,
+      energia, energiaPorKm: ing.km > 0 ? energia / ing.km : null, gastoPorKm: ing.km > 0 ? (fijos + vari.total) / ing.km : null };
   }
 
   // Promedio de gastos variables de los últimos 3 meses que tuvieron actividad

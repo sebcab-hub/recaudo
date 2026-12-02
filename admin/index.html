@@ -76,7 +76,7 @@ label.f input,label.f select,label.f textarea{padding:10px 12px;border-radius:10
 .msg{color:var(--danger);font-size:14px;min-height:0}.msg:empty{display:none}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--text);color:var(--bg);padding:11px 16px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:40}
 .toast.show{opacity:1;transform:translate(-50%,0)}
-.cfg{max-width:620px}.cfg .f{margin-bottom:12px}
+.cfg{max-width:620px}.cfg .f{margin-bottom:12px}.mpbox{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin:6px 0 14px}.chk{display:flex;gap:8px;align-items:center;font-size:15px}.chk input{width:18px;height:18px}.mpbox code{font-size:12px;word-break:break-all;background:var(--gray-soft);padding:2px 5px;border-radius:5px}.mpbox ol{padding-left:18px;line-height:1.6}.badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:#E6F6FD;color:#0077B6;margin-left:6px}
 </style>
 </head>
 <body>
@@ -150,6 +150,21 @@ label.f input,label.f select,label.f textarea{padding:10px 12px;border-radius:10
         </div>
         <label class="f">WhatsApp para activaciones (con código de país, sin + ni espacios)<input id="cWa" placeholder="59899123456"></label>
         <label class="f">Instrucciones de pago<textarea id="cTexto" rows="5" placeholder="Ej: Transferí a BROU cuenta … a nombre de … y mandanos el comprobante por WhatsApp."></textarea></label>
+        <div class="mpbox">
+          <label class="chk"><input type="checkbox" id="cMpActivo"> <b>Cobro automático con Mercado Pago</b></label>
+          <p class="small muted">Los conductores pueden suscribirse con débito automático y su cuenta se activa sola cada vez que Mercado Pago cobra la cuota. El precio que se cobra es el de arriba.</p>
+          <details>
+            <summary>Cómo habilitarlo (una sola vez)</summary>
+            <ol class="small">
+              <li>Entrá a <a href="https://www.mercadopago.com.uy/developers/panel/app" target="_blank" rel="noopener">Mercado Pago Developers → Tus integraciones</a> y creá una aplicación (tipo: pagos online, producto: suscripciones).</li>
+              <li>En <b>Credenciales de producción</b> copiá el <b>Access Token</b>.</li>
+              <li>En Supabase → Edge Functions → <b>Secrets</b>, agregá <code>MP_ACCESS_TOKEN</code> con ese valor.</li>
+              <li>En tu aplicación de Mercado Pago → <b>Webhooks</b>, cargá esta URL y marcá el evento <b>Planes y suscripciones</b>:<br><code id="cMpUrl"></code></li>
+              <li>(Recomendado) Copiá la <b>clave secreta</b> que te da esa pantalla de webhooks y agregala en Supabase como <code>MP_WEBHOOK_SECRET</code>.</li>
+              <li>Activá esta casilla y guardá.</li>
+            </ol>
+          </details>
+        </div>
         <button class="btn p" type="submit">Guardar configuración</button>
       </form>
     </section>
@@ -280,7 +295,7 @@ function filaUser(u) {
   const dTxt = v.d < 0 ? `<span class="small muted">${cuando(v.d)}</span>` : (v.d <= 7 ? `<span class="small" style="color:var(--warn)">${cuando(v.d)}</span>` : '');
   return `<tr data-id="${u.id}">
     <td><div class="n">${esc(u.nombre || '(sin nombre)')}</div><div class="e">${esc(u.email || '')}${u.telefono ? ' · ' + esc(u.telefono) : ''}</div></td>
-    <td><span class="pill ${u.estado}">${ESTADOS[u.estado] || u.estado}</span></td>
+    <td><span class="pill ${u.estado}">${ESTADOS[u.estado] || u.estado}</span>${u.mp_estado === 'authorized' ? '<span class="badge" title="Débito automático activo">MP</span>' : ''}</td>
     <td class="num">${v.t}<br>${dTxt}</td>
     <td>${usoBars(u)} <span class="small muted">${u.dias_ult_30} días</span></td>
     <td class="small">${hace(u.ultimo_uso)}</td>
@@ -333,6 +348,8 @@ async function abrirUser(id) {
       <div class="kv"><span>Días cargados</span><span>${u.dias_cargados} en total · ${u.dias_ult_7} últimos 7 · ${u.dias_ult_30} últimos 30</span></div>
       <div class="kv"><span>Gastos cargados</span><span>${u.gastos_cargados}</span></div>
       <div class="kv"><span>Última carga</span><span>${fDate(u.ultima_carga)}</span></div>
+      <div class="kv"><span>Débito automático (Mercado Pago)</span><span>${({ authorized: 'Activo', pending: 'Iniciado, sin completar', paused: 'Pausado', cancelled: 'Cancelado' })[u.mp_estado] || 'No'}</span></div>
+      <div class="kv"><span>Recordatorio diario</span><span>${u.recordatorio ? 'Activado' : 'No'}</span></div>
       ${wa ? `<a class="btn wa" style="margin-top:10px;width:100%" href="${wa}" target="_blank" rel="noopener">Escribirle por WhatsApp</a>` : ''}
     </div>
 
@@ -406,11 +423,14 @@ function pintarCfg() {
   const c = A.cfg || {};
   $('cNombre').value = c.nombre_app || ''; $('cDias').value = c.dias_prueba ?? 14; $('cPrecio').value = c.precio ?? 0;
   $('cMoneda').value = c.moneda || '$'; $('cWa').value = c.whatsapp || ''; $('cTexto').value = c.texto_pago || '';
+  $('cMpActivo').checked = !!c.mp_activo;
+  $('cMpUrl').textContent = CFG.SUPABASE_URL + '/functions/v1/mercadopago';
 }
 $('fCfg').addEventListener('submit', async e => {
   e.preventDefault();
   const row = { nombre_app: $('cNombre').value.trim() || 'Recaudo', dias_prueba: Math.max(0, Math.min(365, +$('cDias').value || 0)), precio: +$('cPrecio').value || 0,
-    moneda: $('cMoneda').value.trim() || '$', whatsapp: $('cWa').value.replace(/\D/g, ''), texto_pago: $('cTexto').value.trim() };
+    moneda: $('cMoneda').value.trim() || '$', whatsapp: $('cWa').value.replace(/\D/g, ''), texto_pago: $('cTexto').value.trim(),
+    mp_activo: $('cMpActivo').checked };
   const { error } = await sb.from('config_app').update(row).eq('id', 1);
   if (error) return toast(error.message);
   toast('Configuración guardada'); cargar();

@@ -117,6 +117,7 @@ b { font-weight: 700; }
 .amt-row .cur { font-size: 20px; color: var(--muted); font-weight: 700; }
 .amt-row input { font-size: 22px; font-weight: 700; flex: 1; min-height: 52px; padding: 8px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); outline: none; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .btn { min-height: 48px; padding: 0 18px; border-radius: 14px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
 .btn.sm { min-height: 40px; padding: 0 14px; border-radius: 12px; font-size: 14px; }
 .btn.primary { background: var(--primary); color: #fff; }
@@ -288,3 +289,17 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0 6px; }
 .locked { opacity: .55; }
 
 #sVeh button { font-size: 13px; }
+
+.rem-row { display: flex; align-items: center; gap: 12px; }
+.rem-row input[type=time] { min-height: 44px; padding: 8px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); font-size: 18px; font-weight: 700; }
+.rem-row input[type=time]:disabled { opacity: .45; }
+.switch { position: relative; width: 52px; height: 30px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+.switch span { position: absolute; inset: 0; background: var(--line); border-radius: 99px; transition: .2s; cursor: pointer; }
+.switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: .2s; }
+.switch input:checked + span { background: var(--primary); }
+.switch input:checked + span::after { transform: translateX(22px); }
+.btn.mp { background: #009EE3; color: #fff; }
+.mp-ok { background: var(--good-soft); border-radius: 12px; padding: 12px; margin: 10px 0; font-size: 14.5px; }
+.mp-ok .link-btn { display: block; padding: 8px 0 0; color: var(--danger); }
+#cMp .field { margin-top: 10px; }

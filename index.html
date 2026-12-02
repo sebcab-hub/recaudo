@@ -126,6 +126,8 @@
         <div class="tile"><span>Por hora</span><b id="sHora">–</b></div>
         <div class="tile"><span>Por viaje</span><b id="sViaje">–</b></div>
         <div class="tile"><span>Días trabajados</span><b id="sDias">0</b></div>
+        <div class="tile"><span>Ganancia por km</span><b id="sKm">–</b><small id="sKmSub"></small></div>
+        <div class="tile"><span>Energía por km</span><b id="sEnergiaKm">–</b><small id="sEnergiaKmSub"></small></div>
       </div>
       <p class="small muted center" id="mNota"></p>
     </section>
@@ -146,13 +148,15 @@
             <span class="cur">$</span><input id="iCabify" inputmode="decimal" placeholder="0"></label>
           <div class="day-total">Total del día <b id="iTotal">$ 0</b></div>
 
-          <div class="two">
-            <label class="field"><span class="lbl">Horas manejadas</span>
+          <div class="three">
+            <label class="field"><span class="lbl">Horas</span>
               <input id="iHoras" inputmode="decimal" placeholder="opcional"></label>
-            <label class="field"><span class="lbl">Cantidad de viajes</span>
+            <label class="field"><span class="lbl">Viajes</span>
               <input id="iViajes" inputmode="numeric" placeholder="opcional"></label>
+            <label class="field"><span class="lbl">Km</span>
+              <input id="iKm" inputmode="decimal" placeholder="opcional"></label>
           </div>
-          <p class="small muted">Con horas y viajes te calculo cuánto ganás por hora y por viaje.</p>
+          <p class="small muted">Con horas, viajes y kilómetros te calculo cuánto ganás por hora, por viaje y por km.</p>
           <div class="actions">
             <button class="btn ghost danger" type="button" id="btnBorrarDia" hidden>Borrar día</button>
             <button class="btn primary" type="submit" id="btnGuardarDia">Guardar</button>
@@ -197,7 +201,10 @@
         <div class="tile"><span>Promedio por día</span><b id="rProm">–</b></div>
         <div class="tile"><span>Por hora</span><b id="rHora">–</b></div>
         <div class="tile"><span>Por viaje</span><b id="rViaje">–</b></div>
+        <div class="tile"><span>Kilómetros</span><b id="rKm">–</b><small id="rKmSub"></small></div>
+        <div class="tile"><span>Energía por km</span><b id="rEnergiaKm">–</b></div>
       </div>
+      <button class="btn ghost block" type="button" id="btnPdf" hidden>📄 Resumen del mes en PDF</button>
       <h2 class="sec" id="rListTitle">Detalle</h2>
       <div class="card list-card" id="rList"></div>
     </section>
@@ -270,6 +277,13 @@
       <div class="seg" id="sVeh"><button type="button" data-veh="electrico">⚡ Eléctrico</button><button type="button" data-veh="combustible">⛽ Nafta / gasoil</button><button type="button" data-veh="hibrido">Híbrido</button></div>
       <small class="muted">Define si cargás gastos de electricidad, de combustible o de los dos.</small>
     </div>
+    <div class="field"><span class="lbl">Recordatorio diario</span>
+      <div class="rem-row">
+        <label class="switch"><input type="checkbox" id="sRecOn"><span></span></label>
+        <input type="time" id="sRecHora" value="21:00" aria-label="Hora del recordatorio">
+      </div>
+      <small class="muted" id="sRecInfo">Te avisamos a esa hora si todavía no cargaste el día (solo en tus días de trabajo).</small>
+    </div>
     <button class="btn primary block" id="btnGuardarAjustes" type="button">Guardar</button>
 
     <hr>
@@ -306,6 +320,17 @@
     <div class="status-pill" id="cEstado"></div>
     <p id="cDetalle"></p>
     <div class="price"><b id="cPrecio"></b><span>por mes</span></div>
+    <div id="cMp" hidden>
+      <div class="mp-ok" id="cMpOk" hidden>✅ <b>Débito automático activo</b> con Mercado Pago. Se renueva solo cada mes.
+        <button class="link-btn" type="button" id="cMpCancelar">Cancelar débito automático</button></div>
+      <div id="cMpAlta">
+        <label class="field"><span class="lbl">Email de tu cuenta de Mercado Pago</span>
+          <input id="cMpEmail" type="email" inputmode="email" autocomplete="email"></label>
+        <button class="btn mp block" type="button" id="cMpBtn">Pagar con Mercado Pago (débito automático)</button>
+        <p class="small muted" id="cMpNota">Se paga desde tu cuenta de Mercado Pago. Si todavía tenés días de prueba, el primer cobro es cuando terminan. Podés cancelar cuando quieras.</p>
+      </div>
+      <p class="small muted center">o si preferís pagar a mano:</p>
+    </div>
     <p class="muted" id="cTexto"></p>
     <a class="btn wa block" id="cWa" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.4z"/></svg> Pedir activación por WhatsApp</a>
@@ -319,6 +344,7 @@
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="calc.js"></script>
+<script src="pdf.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
