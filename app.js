@@ -5,7 +5,7 @@
 // =====================================================================
 (() => {
   'use strict';
-  const VERSION = '1.3.0';
+  const VERSION = '1.3.1';
   const C = window.Calc;
   const $ = id => document.getElementById(id);
   const CFG = window.RECAUDO_CONFIG || {};
@@ -201,6 +201,7 @@
   function diasHasta(ts) { return Math.ceil((new Date(ts) - new Date()) / 86400000); }
 
   function pintarCuenta() {
+    $('btnAdmin').hidden = !(S.cuenta && S.cuenta.estado === 'admin');
     const c = S.cuenta, b = $('banner');
     if (!c) { b.hidden = true; return; }
     b.classList.remove('bad');

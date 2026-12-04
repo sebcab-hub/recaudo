@@ -6,7 +6,12 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="light dark">
 <title>Recaudo · Panel de administración</title>
-<link rel="icon" href="../icons/icon-192.png">
+<link rel="icon" href="../icons/admin-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0C3B5A">
+<link rel="apple-touch-icon" href="../icons/admin-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Recaudo Admin">
 <style>
 :root{--bg:#F2F5F8;--surface:#fff;--text:#0E1E2B;--muted:#5E7183;--line:#E2E8EE;--primary:#0E7C9A;--primary-soft:#DDF1F6;--hero-a:#0C3B5A;--hero-b:#0E7C9A;--good:#129A63;--good-soft:#DDF5EA;--warn:#B7791F;--warn-soft:#FFF2DA;--danger:#D23F3F;--danger-soft:#FCE8E8;--gray-soft:#EEF1F4;--shadow:0 1px 2px rgba(14,30,43,.06),0 6px 20px rgba(14,30,43,.07)}
 @media (prefers-color-scheme:dark){:root{--bg:#0B1117;--surface:#151E27;--text:#E7EEF4;--muted:#92A3B3;--line:#243241;--primary:#3BB6D6;--primary-soft:#12303B;--hero-a:#082436;--hero-b:#0B5A71;--good:#35C98B;--good-soft:#123527;--warn:#FFB940;--warn-soft:#3A2C12;--danger:#FF7B7B;--danger-soft:#3B1E1E;--gray-soft:#1E2833;--shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35)}}
@@ -77,25 +82,28 @@ label.f input,label.f select,label.f textarea{padding:10px 12px;border-radius:10
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--text);color:var(--bg);padding:11px 16px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:40}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .cfg{max-width:620px}.cfg .f{margin-bottom:12px}.mpbox{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin:6px 0 14px}.chk{display:flex;gap:8px;align-items:center;font-size:15px}.chk input{width:18px;height:18px}.mpbox code{font-size:12px;word-break:break-all;background:var(--gray-soft);padding:2px 5px;border-radius:5px}.mpbox ol{padding-left:18px;line-height:1.6}.mpver{margin:10px 0;display:flex;flex-direction:column;gap:6px;align-items:flex-start}.badge.desc{background:#FFF2DA;color:#B7791F}.badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:#E6F6FD;color:#0077B6;margin-left:6px}
+.hbtn.inst{background:#fff;color:var(--hero-a)}.instbox{max-width:440px}.instbox ol{padding-left:20px;line-height:1.7}
 </style>
 </head>
 <body>
 
 <div id="login" class="login" hidden>
   <form class="card" id="fLogin">
-    <div style="display:flex;gap:12px;align-items:center"><img src="../icons/icon-192.png" width="44" height="44" style="border-radius:12px" alt=""><h1>Panel Recaudo</h1></div>
+    <div style="display:flex;gap:12px;align-items:center"><img src="../icons/admin-192.png" width="44" height="44" style="border-radius:12px" alt=""><h1>Panel Recaudo</h1></div>
     <label class="f">Email<input id="lEmail" type="email" autocomplete="email" required></label>
     <label class="f">Contraseña<input id="lPass" type="password" autocomplete="current-password" required></label>
     <div class="msg" id="lMsg"></div>
     <button class="btn p" type="submit">Ingresar</button>
+    <button class="btn g" type="button" id="btnInstLogin" hidden>📲 Instalar el panel en este equipo</button>
   </form>
 </div>
 
 <div id="app" hidden>
   <header><div class="hwrap">
-    <img src="../icons/icon-192.png" alt="">
+    <img src="../icons/admin-192.png" alt="">
     <div><h1>Panel de administración</h1><div class="sub" id="hSub"></div></div>
     <nav id="nav"><button data-v="dash" aria-current="page">Resumen</button><button data-v="users">Conductores</button><button data-v="cfg">Configuración</button></nav>
+    <button class="hbtn inst" id="btnInst" hidden>⬇ Instalar</button>
     <button class="hbtn" id="btnReload" title="Actualizar">↻</button>
     <button class="hbtn" id="btnOut">Salir</button>
   </div></header>
@@ -531,6 +539,28 @@ $('fCfg').addEventListener('submit', async e => {
   if (error) return toast(error.message);
   toast('Configuración guardada'); cargar();
 });
+
+// ---------- instalar el panel como app ----------
+let evInst = null;
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pintarInst = () => { const v = !instalado(); $('btnInst').hidden = !v; $('btnInstLogin').hidden = !v; };
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); evInst = e; pintarInst(); });
+addEventListener('appinstalled', () => { evInst = null; pintarInst(); toast('Panel instalado: buscá el ícono "Recaudo Admin" 🎉'); });
+async function instalarPanel() {
+  if (evInst) { const ev = evInst; evInst = null; ev.prompt(); const r = await ev.userChoice.catch(() => ({})); if (r.outcome === 'accepted') return; }
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua), edge = /Edg\//.test(ua);
+  const pasos = ios ? ['Abrí este panel en <b>Safari</b>.', 'Tocá <b>Compartir</b> ⬆︎.', 'Elegí <b>"Agregar a inicio"</b> → <b>Agregar</b>.']
+    : android ? ['Tocá <b>⋮</b> arriba a la derecha de Chrome.', 'Elegí <b>"Instalar app"</b> o <b>"Agregar a la pantalla principal"</b>.']
+    : edge ? ['Menú <b>⋯</b> → <b>Aplicaciones</b> → <b>"Instalar este sitio como aplicación"</b>.']
+    : ['Hacé clic en el ícono de instalar <b>⊕</b> a la derecha de la barra de direcciones,', 'o menú <b>⋮</b> → <b>"Transmitir, guardar y compartir"</b> → <b>"Instalar página como app"</b>.'];
+  $('panel').innerHTML = `<div class="instbox"><h2>Instalar el panel</h2><ol>${pasos.map(p => `<li>${p}</li>`).join('')}</ol>
+    <p class="muted small">Queda un ícono <b>Recaudo Admin</b> (con una "A" dorada), separado de la app de conductores.</p>
+    <button class="btn g" id="instCerrar">Listo</button></div>`;
+  $('drawer').hidden = false; $('instCerrar').onclick = () => { $('drawer').hidden = true; };
+}
+$('btnInst').onclick = instalarPanel; $('btnInstLogin').onclick = instalarPanel;
+pintarInst();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
 
 // ---------- arranque ----------
 (async () => {
