@@ -21,6 +21,7 @@
     <img src="icons/icon-192.png" alt="" width="72" height="72">
     <h1 class="app-name">Recaudo</h1>
     <p>Tus ingresos de Uber y Cabify, tus gastos y tu objetivo del mes, en un solo lugar.</p>
+    <button class="btn install-auth" type="button" id="btnInstalarAuth" hidden>📲 Instalar la app en este dispositivo</button>
   </div>
 
   <div class="card auth-card">
@@ -59,6 +60,8 @@
       </div>
       <div class="hero-actions">
         <span class="sync" id="syncBadge" hidden></span>
+        <button class="install-btn" type="button" id="btnInstalar" hidden>
+          <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Instalar</button>
         <button class="icon-btn" id="btnAjustes" type="button" aria-label="Ajustes">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         </button>
@@ -320,7 +323,8 @@
     <div class="sheet-head"><h3>Mi cuenta</h3><button class="icon-btn dark" value="cancel" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
     <div class="status-pill" id="cEstado"></div>
     <p id="cDetalle"></p>
-    <div class="price"><b id="cPrecio"></b><span>por mes</span></div>
+    <div class="price"><s id="cPrecioLista" hidden></s><b id="cPrecio"></b><span>por mes</span></div>
+    <div class="desc-pill" id="cDesc" hidden></div>
     <div id="cMp" hidden>
       <div class="mp-ok" id="cMpOk" hidden>✅ <b>Débito automático activo</b> con Mercado Pago. Se renueva solo cada mes.
         <button class="link-btn" type="button" id="cMpCancelar">Cancelar débito automático</button></div>
@@ -336,6 +340,14 @@
     <a class="btn wa block" id="cWa" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.4z"/></svg> Pedir activación por WhatsApp</a>
     <button class="btn ghost block" type="button" id="cRefrescar">Ya pagué, actualizar estado</button>
+  </form>
+</dialog>
+
+<dialog class="sheet" id="dlgInstalar">
+  <form method="dialog" class="sheet-body">
+    <div class="sheet-head"><h3>Instalar Recaudo</h3><button class="icon-btn dark" value="cancel" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+    <div id="instPasos"></div>
+    <button class="btn ghost block" type="button" id="instCopiar">Copiar el link de la app</button>
   </form>
 </dialog>
 

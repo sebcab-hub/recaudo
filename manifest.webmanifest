@@ -1,5 +1,6 @@
 {
   "name": "Recaudo · Cuentas del chofer",
+  "id": "./",
   "short_name": "Recaudo",
   "description": "Ingresos de Uber y Cabify, gastos y objetivo del mes.",
   "lang": "es",

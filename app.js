@@ -5,7 +5,7 @@
 // =====================================================================
 (() => {
   'use strict';
-  const VERSION = '1.2.1';
+  const VERSION = '1.3.0';
   const C = window.Calc;
   const $ = id => document.getElementById(id);
   const CFG = window.RECAUDO_CONFIG || {};
@@ -242,7 +242,14 @@
     else if (c.estado === 'vencido') det = 'Tus datos están guardados. Activá la suscripción para seguir cargando.';
     else if (c.estado === 'suspendido') det = 'Tu cuenta fue suspendida. Escribinos para reactivarla.';
     $('cDetalle').textContent = det;
-    $('cPrecio').textContent = (app.moneda || '$') + ' ' + Math.round(app.precio || 0).toLocaleString('es-UY');
+    const $$ = n => (app.moneda || '$') + ' ' + Math.round(n || 0).toLocaleString('es-UY');
+    $('cPrecio').textContent = $$(app.precio);
+    const d = c.descuento;
+    const conDesc = !!d && app.precio_lista != null && Number(app.precio) !== Number(app.precio_lista);
+    $('cPrecioLista').hidden = !conDesc; $('cPrecioLista').textContent = conDesc ? $$(app.precio_lista) : '';
+    $('cDesc').hidden = !d;
+    if (d) $('cDesc').textContent = '🏷️ ' + (d.tipo === 'porcentaje' ? `${Math.round(d.valor)}% de descuento` : 'Precio especial') +
+      (d.hasta ? ` hasta el ${fechaLarga(d.hasta)}` : '') + (d.nota ? ` · ${d.nota}` : '');
     $('cTexto').textContent = app.texto_pago || '';
     const wa = (app.whatsapp || '').replace(/\D/g, '');
     const msg = `Hola! Quiero activar mi cuenta de ${app.nombre || 'Recaudo'}. Mi email es ${c.email || S.user?.email || ''}`;
@@ -964,6 +971,96 @@
     if (data.session && !/type=recovery/.test(location.hash)) iniciar(data.session.user);
     else if (!/type=recovery/.test(location.hash)) mostrarAuth('login');
   }
+
+  // ------------------------------------------------------------------
+  // INSTALAR LA APP (celular y PC)
+  // ------------------------------------------------------------------
+  let eventoInstalar = null;
+  const instalada = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches || navigator.standalone === true;
+  function plataforma() {
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const android = /Android/i.test(ua);
+    const dentroDe = /WhatsApp/i.test(ua) ? 'WhatsApp' : /Instagram/i.test(ua) ? 'Instagram' : /FBAN|FBAV|FB_IAB/.test(ua) ? 'Facebook'
+      : /TikTok|musical_ly|Bytedance/i.test(ua) ? 'TikTok' : (android && /; wv\)/.test(ua)) ? 'otra app' : null;
+    return {
+      ios, android, dentroDe, movil: ios || android,
+      safari: ios && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua),
+      chromeIos: ios && /CriOS/.test(ua),
+      samsung: /SamsungBrowser/.test(ua),
+      edge: /Edg\//.test(ua), firefox: /Firefox|FxiOS/.test(ua),
+      macSafari: !ios && /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua)
+    };
+  }
+  function pintarInstalar() {
+    const mostrar = !instalada();
+    $('btnInstalar').hidden = !mostrar;
+    $('btnInstalarAuth').hidden = !mostrar;
+  }
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); eventoInstalar = e; pintarInstalar(); });
+  window.addEventListener('appinstalled', () => { eventoInstalar = null; cerrar('dlgInstalar'); pintarInstalar(); toast('¡Listo! Recaudo quedó instalada 🎉'); });
+  matchMedia('(display-mode: standalone)').addEventListener?.('change', pintarInstalar);
+
+  async function instalar() {
+    if (eventoInstalar) {
+      const ev = eventoInstalar; eventoInstalar = null;
+      ev.prompt();
+      const { outcome } = await ev.userChoice.catch(() => ({}));
+      if (outcome === 'accepted') return;      // 'appinstalled' avisa cuando termina
+    }
+    mostrarAyudaInstalar();
+  }
+  function mostrarAyudaInstalar() {
+    const p = plataforma();
+    const url = location.origin + location.pathname.replace(/index\.html$/, '');
+    const pasos = [];
+    let nota = '';
+    const paso = t => pasos.push(t);
+    if (p.dentroDe) {
+      nota = `Estás viendo la app <b>dentro de ${p.dentroDe}</b>, y desde ahí no se puede instalar. Abrila en ${p.ios ? 'Safari' : 'Chrome'}:`;
+      if (p.android) {
+        paso(`<a class="btn primary block" href="intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end">Abrir en Chrome</a>`);
+        paso('Si no se abre: tocá <span class="k">⋮</span> arriba a la derecha y elegí <b>"Abrir en Chrome"</b> (o "Abrir en el navegador").');
+      } else {
+        paso('Tocá <span class="k">⋯</span> o el ícono de brújula y elegí <b>"Abrir en Safari"</b>.');
+        paso('O copiá el link (botón de abajo) y pegalo en Safari.');
+      }
+      paso('Ya en el navegador, tocá de nuevo <b>Instalar</b>.');
+    } else if (p.ios) {
+      paso(`Tocá el botón <b>Compartir</b> <span class="k">⬆︎</span> ${p.safari ? 'abajo en el centro' : 'arriba a la derecha'}.`);
+      paso('Bajá y elegí <b>"Agregar a inicio"</b> (o "Agregar a pantalla de inicio").');
+      paso('Tocá <b>Agregar</b>. El ícono de Recaudo aparece en tu pantalla.');
+      if (!p.safari && !p.chromeIos) nota = 'En iPhone conviene usar Safari para instalar.';
+    } else if (p.samsung) {
+      paso('Tocá el menú <span class="k">≡</span> abajo a la derecha.');
+      paso('Elegí <b>"Agregar página a"</b> → <b>"Pantalla de inicio"</b>.');
+    } else if (p.android) {
+      paso('Tocá <span class="k">⋮</span> arriba a la derecha de Chrome.');
+      paso('Elegí <b>"Instalar app"</b> o <b>"Agregar a la pantalla principal"</b> y confirmá.');
+      nota = '<b>¿Ya la habías instalado y no encontrás el ícono?</b> En Android, borrar el ícono no desinstala la app: buscá <b>"Recaudo"</b> en la lista de todas tus apps (deslizá hacia arriba en la pantalla de inicio), mantené apretado y arrastrala a la pantalla. Si en el menú <span class="k">⋮</span> aparece <b>"Abrir app"</b>, también es porque ya está instalada.';
+    } else if (p.firefox) {
+      nota = 'Firefox no permite instalar apps web. Abrí este link en <b>Chrome</b> o <b>Edge</b> y tocá Instalar.';
+    } else if (p.macSafari) {
+      paso('En la barra de menú elegí <b>Archivo → "Agregar al Dock"</b>.');
+      paso('Confirmá con <b>Agregar</b>. Queda en el Dock y en Aplicaciones.');
+    } else {
+      paso(`Hacé clic en el ícono de <b>instalar</b> <span class="k">⊕</span> a la derecha de la barra de direcciones.`);
+      paso(p.edge ? 'O en el menú <span class="k">⋯</span> → <b>Aplicaciones</b> → <b>"Instalar este sitio como aplicación"</b>.'
+                  : 'O en el menú <span class="k">⋮</span> → <b>"Transmitir, guardar y compartir"</b> → <b>"Instalar página como app"</b>.');
+      paso('Queda un ícono de Recaudo en el escritorio y en el menú de inicio.');
+      nota = 'Si ya la tenías instalada, buscá <b>Recaudo</b> en el menú de inicio de Windows.';
+    }
+    $('instPasos').innerHTML = (nota ? `<div class="inst-nota">${nota}</div>` : '') +
+      (() => { let n = 0; return pasos.map(t => t.startsWith('<a ') ? t : `<div class="inst-paso"><span class="n">${++n}</span><div>${t}</div></div>`).join(''); })();
+    abrir('dlgInstalar');
+  }
+  $('btnInstalar').addEventListener('click', instalar);
+  $('btnInstalarAuth').addEventListener('click', instalar);
+  $('instCopiar').addEventListener('click', async () => {
+    const url = location.origin + location.pathname.replace(/index\.html$/, '');
+    try { await navigator.clipboard.writeText(url); toast('Link copiado'); } catch { prompt('Copiá el link:', url); }
+  });
+  pintarInstalar();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   if (/[?&]cargar=hoy/.test(location.search)) { S.view = 'cargar'; S.fecha = hoyISO(); history.replaceState(null, '', location.pathname); }

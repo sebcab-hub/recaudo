@@ -1,6 +1,6 @@
 // Service worker: guarda los archivos de la app para que abra sin señal.
 // Los datos van a Supabase (no se cachean acá). Subí el número al publicar cambios.
-const CACHE = 'recaudo-v6';
+const CACHE = 'recaudo-v7';
 const ASSETS = ['./', 'index.html', 'app.js', 'calc.js', 'pdf.js', 'config.js', 'styles.css', 'vendor/supabase.js',
   'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];

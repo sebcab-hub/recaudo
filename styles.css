@@ -303,3 +303,18 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0 6px; }
 .mp-ok { background: var(--good-soft); border-radius: 12px; padding: 12px; margin: 10px 0; font-size: 14.5px; }
 .mp-ok .link-btn { display: block; padding: 8px 0 0; color: var(--danger); }
 #cMp .field { margin-top: 10px; }
+
+.price s { color: var(--muted); font-size: 18px; font-weight: 600; }
+.desc-pill { display: inline-block; background: var(--accent-soft); border-radius: 99px; padding: 6px 12px; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+
+/* instalar */
+.install-btn { display: inline-flex; align-items: center; gap: 6px; background: #fff; color: var(--hero-a); font-weight: 800; font-size: 14px; padding: 8px 14px 8px 10px; border-radius: 99px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.install-btn svg { width: 18px; height: 18px; stroke-width: 2.6; }
+.install-auth { margin-top: 14px; background: var(--primary); color: #fff; }
+.inst-paso { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.45; }
+.inst-paso:last-child { border-bottom: 0; }
+.inst-paso .n { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-weight: 800; display: grid; place-items: center; }
+.inst-nota { background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin: 10px 0; line-height: 1.45; }
+.inst-ok { background: var(--good-soft); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin: 10px 0; }
+#dlgInstalar .btn { margin-top: 10px; }
+.k { display: inline-block; border: 1.5px solid var(--line); border-radius: 6px; padding: 0 6px; font-weight: 700; background: var(--bg); }

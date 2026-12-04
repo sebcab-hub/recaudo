@@ -54,6 +54,29 @@ async function mp(path: string, init: RequestInit = {}) {
   return j;
 }
 
+// Precio mensual de un conductor (con su descuento si está vigente)
+async function precioDe(uid: string) {
+  const { data, error } = await db.rpc('sistema_precio_efectivo', { p_user: uid });
+  if (error) throw error;
+  return data as { precio: number; tiene_descuento: boolean; vigente: boolean };
+}
+
+// Ajusta el monto del débito automático al precio actual del conductor.
+// Solo se usa cuando el conductor tiene (o tuvo) un descuento, para no cambiarle
+// el precio a todos los suscriptos cuando se modifica la lista.
+async function ajustarMonto(pre: any, uid: string, forzar = false) {
+  const p = await precioDe(uid);
+  if (!forzar && !p.tiene_descuento) return null;
+  if (p.tiene_descuento && !p.vigente) await db.rpc('sistema_limpiar_descuento', { p_user: uid });
+  const actual = Number(pre?.auto_recurring?.transaction_amount ?? NaN);
+  const nuevo = Number(p.precio);
+  if (!pre?.id || !['authorized', 'pending', 'paused'].includes(pre.status) || actual === nuevo) return actual;
+  await mp(`/preapproval/${encodeURIComponent(pre.id)}`, {
+    method: 'PUT', body: JSON.stringify({ auto_recurring: { transaction_amount: nuevo, currency_id: 'UYU' } }),
+  });
+  return nuevo;
+}
+
 async function guardarEstado(pre: any) {
   const uid = String(pre?.external_reference ?? '');
   if (!UUID.test(uid)) return null;
@@ -94,6 +117,8 @@ async function aviso(req: Request, url: URL, body: any, tipo: string) {
         p_referencia: `mp:${cuota.id}`,
       });
       if (error) throw error;
+      // si tenía descuento (o se le terminó), el próximo cobro va con el precio que corresponde
+      await ajustarMonto(pre, uid);
     }
   }
   // otros avisos (pagos sueltos, etc.) se ignoran: los cobros de la suscripción llegan como authorized_payment
@@ -131,6 +156,18 @@ Deno.serve(async (req) => {
       }
     }
 
+    // el panel pide ajustar el débito de un conductor después de cambiarle el descuento
+    if (body.accion === 'sincronizar_precio') {
+      if (perfil?.rol !== 'admin') return json({ error: 'Solo administradores' }, 403);
+      const uid = String(body.user_id ?? '');
+      if (!UUID.test(uid)) return json({ error: 'Conductor inválido' }, 400);
+      const { data: otro } = await db.from('perfiles').select('mp_preapproval_id, mp_estado').eq('id', uid).single();
+      if (!TOKEN || !otro?.mp_preapproval_id) return json({ ok: true, sin_debito: true });
+      const pre = await mp(`/preapproval/${encodeURIComponent(otro.mp_preapproval_id)}`);
+      const monto = await ajustarMonto(pre, uid, true);
+      return json({ ok: true, monto });
+    }
+
     if (!cfg?.mp_activo || !TOKEN) return json({ error: 'El pago con Mercado Pago todavía no está habilitado.' }, 400);
 
     if (body.accion === 'suscribir') {
@@ -152,7 +189,7 @@ Deno.serve(async (req) => {
           auto_recurring: {
             frequency: 1, frequency_type: 'months',
             start_date: inicio.toISOString(),
-            transaction_amount: Number(cfg.precio),
+            transaction_amount: Number((await precioDe(user.id)).precio),
             currency_id: 'UYU',
           },
         }),
