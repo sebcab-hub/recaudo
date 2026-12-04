@@ -102,3 +102,10 @@ Si se modifica la app, en `web/sw.js` subí el número de `CACHE` (por ejemplo `
 - **Cobro automático con Mercado Pago:** función `mercadopago` (`migracion-003-mejoras.sql`). Para activarlo seguí los pasos de **Panel → Configuración → Cómo habilitarlo**.
 
 Las funciones del servidor están en `supabase/functions/`. Si las cambiás, se vuelven a publicar desde Supabase → Edge Functions, con "Verify JWT" desactivado en las dos.
+
+## Regalos, descuentos e instalación (diciembre 2026)
+- **Regalar meses**: en el panel, abrí un conductor → "Regalar meses" (1, 2, 3 o 6). Se suma al vencimiento y queda registrado como pago de $0 con método "Regalo".
+- **Descuento especial**: en el mismo panel → "Descuento especial". Puede ser un % o un precio fijo, por 1/3/6 meses, hasta una fecha o para siempre. El conductor lo ve en su cuenta con el precio tachado. Si paga con débito automático de Mercado Pago, el monto se ajusta solo (y vuelve al precio normal cuando vence el descuento).
+- El "Ingreso mensual recurrente" del panel ya descuenta los precios especiales.
+- **Botón Instalar**: arriba en la app (y en la pantalla de ingreso). En Android/PC Chrome o Edge instala directo; en iPhone, Samsung, Firefox o si el link se abrió dentro de WhatsApp/Instagram muestra los pasos exactos (con botón "Abrir en Chrome"). Desaparece cuando la app ya está instalada.
+- Migración aplicada: `migracion-005-descuentos.sql`.
