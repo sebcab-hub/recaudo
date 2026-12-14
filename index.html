@@ -250,6 +250,43 @@
       <p class="small muted pad-x">Los anuales se dividen entre 12 para el cálculo mensual.</p>
       <div class="card list-card" id="fList"></div>
     </section>
+    <!-- ---------- DEPRECIACIÓN ---------- -->
+    <section class="view" id="v-depre" hidden>
+      <div class="card dep-hero">
+        <div class="dep-top">
+          <div>
+            <div class="lbl">Fondo para tu próximo auto</div>
+            <div class="big" id="depTotal">$ 0</div>
+            <div class="dep-sub" id="depSub"></div>
+          </div>
+          <div class="dep-pig" aria-hidden="true">🐷</div>
+        </div>
+        <div class="dep-proy" id="depProy"></div>
+      </div>
+
+      <button type="button" class="card dep-pend" id="depPend" hidden></button>
+
+      <h2 class="sec">Mes a mes</h2>
+      <div class="card">
+        <div class="dep-chart" id="depChart"></div>
+        <div class="dep-ley"><span><i class="dot dep-si"></i>Aportó</span><span><i class="dot dep-no"></i>No aportó</span><span><i class="dot dep-pe"></i>Sin decidir</span></div>
+      </div>
+      <div class="card list-card" id="depList"></div>
+
+      <div class="card">
+        <div class="lbl">Porcentaje sugerido de tus ingresos</div>
+        <div class="dep-pct">
+          <div class="chips" id="depPctChips"></div>
+        </div>
+        <p class="small muted">Cada fin de mes te mostramos lo que ingresaste (Uber + Cabify, sin descontar gastos) y te sugerimos apartar este porcentaje para el cambio de auto, roturas grandes o reparaciones caras.</p>
+      </div>
+
+      <div class="card dep-legal">
+        <b>ℹ️ Importante</b>
+        <p>Recaudo te sugiere cuánto apartar y lleva la cuenta de lo que vos nos indicás que ahorraste. <b>La app no guarda ni mueve dinero</b>: el total que ves es un registro, no un saldo real.</p>
+        <p>Separar esa plata cada mes y no gastarla es <b>responsabilidad exclusiva tuya</b>. Te recomendamos pasarla a una cuenta o caja de ahorro aparte apenas cierres el mes.</p>
+      </div>
+    </section>
   </main>
 
   <nav class="tabs" id="tabs">
@@ -261,6 +298,9 @@
       <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resumen</button>
     <button type="button" data-v="gastos">
       <svg viewBox="0 0 24 24"><path d="M4 7h16v12H4z"/><path d="M4 7l2-3h12l2 3M9 12h6"/></svg>Gastos</button>
+    <button type="button" data-v="depre">
+      <i class="tab-dot" id="depDot" hidden></i>
+      <svg viewBox="0 0 24 24"><path d="M5 11a7 6 0 0 1 13-2h1.5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H18a7 6 0 0 1-2 2.5V19h-3v-1.6a8 8 0 0 1-3 0V19H7v-2.2A6 6 0 0 1 5 11z"/><path d="M10 6.5a3 3 0 0 1 3.5-1.6"/><circle cx="15.5" cy="10" r=".6"/></svg>Depreciación</button>
   </nav>
 </div>
 
@@ -341,6 +381,23 @@
     <a class="btn wa block" id="cWa" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.4z"/></svg> Pedir activación por WhatsApp</a>
     <button class="btn ghost block" type="button" id="cRefrescar">Ya pagué, actualizar estado</button>
+  </form>
+</dialog>
+
+<dialog class="sheet" id="dlgDep">
+  <form method="dialog" class="sheet-body">
+    <div class="sheet-head"><h3 id="dqTitulo">Cierre del mes</h3><button class="icon-btn dark" value="cancel" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+    <div class="dq-ing">
+      <span>Este mes ingresaste</span>
+      <b id="dqIng">$ 0</b>
+      <small>Uber + Cabify, sin descontar gastos</small>
+    </div>
+    <p class="dq-preg">¿Apartás este mes un <b id="dqPctTxt">10%</b> para la depreciación de tu auto?</p>
+    <div class="chips dq-chips" id="dqChips"></div>
+    <div class="dq-monto"><span>A guardar</span><b id="dqMonto">$ 0</b></div>
+    <button class="btn primary block" type="button" id="dqSi">✅ Sí, lo aparto</button>
+    <button class="btn ghost block" type="button" id="dqNo">Este mes no</button>
+    <p class="small muted center" style="margin-top:10px">La app solo lleva el registro: separar y guardar el dinero depende de vos.</p>
   </form>
 </dialog>
 

@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="es-UY">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recaudo · Las cuentas claras para conductores de Uber y Cabify</title>
+<meta name="description" content="Cargá lo que hacés en Uber y Cabify en segundos y sabé cuánto ganás de verdad: gastos, objetivo del mes, resúmenes, informe en PDF y un fondo para cambiar el auto. 14 días gratis.">
+<meta property="og:title" content="Recaudo · Las cuentas claras del conductor">
+<meta property="og:description" content="Sabé cuánto te queda de verdad después del seguro, la patente, la carga y el lavado. Probalo 14 días gratis.">
+<meta property="og:image" content="https://sebcab-hub.github.io/recaudo/conoce/img/inicio.webp">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0C3B5A">
+<link rel="icon" href="img/logo.png">
+<style>
+:root{
+  --ink:#0E1E2B; --muted:#5A6D7E; --line:#E3E9EF; --bg:#F4F7FA; --white:#fff;
+  --navy:#0C3B5A; --teal:#0E7C9A; --teal-soft:#DDF1F6; --sun:#F2A516; --sun-soft:#FFF1D6;
+  --green:#129A63; --green-dark:#0F5132; --green-soft:#DDF5EA; --red:#D23F3F; --uber:#111; --cabify:#7145D6;
+  --r:22px; --shadow:0 2px 6px rgba(14,30,43,.06),0 18px 50px rgba(14,30,43,.10);
+}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--white);-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3{line-height:1.1;letter-spacing:-.02em;margin:0}
+.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:999px;padding:16px 26px;font-weight:800;font-size:17px;text-decoration:none;transition:transform .15s,box-shadow .15s;white-space:nowrap}
+.btn:hover{transform:translateY(-2px)}
+.btn.sun{background:var(--sun);color:#2A1A00;box-shadow:0 8px 24px rgba(242,165,22,.35)}
+.btn.ghost{background:rgba(255,255,255,.12);color:#fff;border:1.5px solid rgba(255,255,255,.35)}
+.btn.dark{background:var(--navy);color:#fff}
+.btn.wa{background:#25D366;color:#073B1E}
+.tag{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--teal);background:var(--teal-soft);padding:6px 12px;border-radius:999px}
+.tag.new{color:var(--green-dark);background:var(--green-soft)}
+
+/* nav */
+.nav{position:absolute;top:0;left:0;right:0;z-index:5}
+.nav .wrap{display:flex;align-items:center;gap:12px;height:76px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:900;font-size:22px;letter-spacing:-.02em}
+.brand img{width:38px;height:38px;border-radius:11px}
+.nav .links{margin-left:auto;display:flex;gap:6px;align-items:center}
+.nav .links a{color:rgba(255,255,255,.85);text-decoration:none;font-weight:650;font-size:15px;padding:8px 12px;border-radius:10px}
+.nav .links a:hover{background:rgba(255,255,255,.1)}
+.nav .links .btn{padding:10px 18px;font-size:15px;color:#2A1A00}
+@media (max-width:760px){.nav .links a:not(.btn){display:none}}
+
+/* hero */
+.hero{background:radial-gradient(1200px 600px at 85% 10%,#13A0C4 0%,transparent 55%),linear-gradient(160deg,#082436 0%,#0C3B5A 45%,#0E7C9A 100%);color:#fff;padding:120px 0 0;overflow:hidden;position:relative}
+.hero:after{content:"";position:absolute;inset:auto 0 0 0;height:90px;background:var(--white);clip-path:ellipse(75% 100% at 50% 100%)}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:30px;align-items:end}
+.hero h1{font-size:clamp(38px,6vw,64px);font-weight:900}
+.hero h1 em{font-style:normal;color:var(--sun)}
+.hero p.lead{font-size:clamp(18px,2.2vw,21px);color:rgba(255,255,255,.88);max-width:560px;margin:20px 0 28px}
+.hero .ctas{display:flex;gap:12px;flex-wrap:wrap}
+.hero .fine{margin-top:16px;font-size:14px;color:rgba(255,255,255,.75)}
+.hero .copy{padding-bottom:140px}
+.plats{display:flex;gap:10px;margin-bottom:22px}
+.plat{font-weight:800;font-size:14px;padding:6px 12px;border-radius:9px}
+.plat.u{background:#000;color:#fff}.plat.c{background:var(--cabify);color:#fff}
+.hero .phones{position:relative;height:560px;z-index:1}
+.hero .phones .phone{position:absolute}
+.hero .phones .p1{right:10px;bottom:-40px;width:290px;transform:rotate(4deg)}
+.hero .phones .p2{left:0;bottom:30px;width:240px;transform:rotate(-6deg);opacity:.97}
+@media (max-width:900px){
+  .hero{padding-top:100px}
+  .hero .wrap{grid-template-columns:1fr}
+  .hero .copy{padding-bottom:10px;text-align:center}
+  .hero p.lead{margin-left:auto;margin-right:auto}
+  .hero .ctas,.plats{justify-content:center}
+  .hero .phones{height:470px}
+  .hero .phones .p1{right:50%;margin-right:-190px;width:250px}
+  .hero .phones .p2{left:50%;margin-left:-190px;width:210px;bottom:40px}
+}
+
+/* phone frame */
+.phone{background:#0B1117;border-radius:44px;padding:10px;box-shadow:0 30px 70px rgba(0,0,0,.35),inset 0 0 0 2px #2A3642}
+.phone img{border-radius:34px;width:100%}
+.phone.light{box-shadow:0 26px 60px rgba(14,30,43,.22),inset 0 0 0 2px #2A3642}
+
+/* números */
+.stats{margin-top:-10px;position:relative;z-index:2}
+.stats .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.stat{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:18px 20px;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:30px;letter-spacing:-.03em;color:var(--navy)}
+.stat span{color:var(--muted);font-size:15px}
+@media (max-width:760px){.stats .wrap{grid-template-columns:repeat(2,1fr)}.stat b{font-size:24px}.stat{padding:14px 16px}}
+
+/* problema */
+.pain{padding:90px 0 40px;text-align:center}
+.pain h2{font-size:clamp(30px,4.4vw,46px);max-width:860px;margin:0 auto}
+.pain p{color:var(--muted);max-width:680px;margin:18px auto 0;font-size:19px}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:28px}
+.chip{background:var(--bg);border:1px solid var(--line);padding:10px 16px;border-radius:999px;font-weight:650;font-size:15px}
+.chip.minus{color:var(--red)}
+
+/* features */
+.feat{padding:70px 0}
+.feat .wrap{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
+.feat.alt .wrap .media{order:2}
+.feat .media{display:flex;justify-content:center;gap:18px;position:relative}
+.feat .media .phone{width:290px}
+.feat .media .phone.sm{width:240px;margin-top:60px}
+.feat h2{font-size:clamp(30px,3.8vw,42px);margin:14px 0 14px}
+.feat p{color:var(--muted);font-size:18px;margin:0 0 18px}
+.ticks{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.ticks li{position:relative;padding-left:38px}
+.ticks li:before{content:"✓";position:absolute;left:0;top:1px;width:26px;height:26px;border-radius:50%;background:var(--green-soft);color:var(--green);font-weight:900;display:grid;place-items:center;font-size:14px}
+.bg-soft{background:var(--bg)}
+@media (max-width:900px){
+  .feat .wrap{grid-template-columns:1fr;gap:34px}
+  .feat.alt .wrap .media{order:0}
+  .feat .media .phone{width:250px}
+  .feat .media .phone.sm{display:none}
+}
+
+/* nuevo: depreciación */
+.dep{background:linear-gradient(160deg,#0A3B25 0%,#0F5132 40%,#1B8A5A 100%);color:#fff;padding:90px 0;position:relative;overflow:hidden}
+.dep .wrap{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
+.dep h2{font-size:clamp(32px,4.4vw,48px);margin:16px 0}
+.dep p{color:rgba(255,255,255,.88);font-size:18px}
+.dep .tag.new{background:var(--sun);color:#2A1A00}
+.steps{display:grid;gap:14px;margin:24px 0}
+.step{display:flex;gap:14px;align-items:flex-start;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:14px 16px}
+.step .n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--sun);color:#2A1A00;font-weight:900;display:grid;place-items:center}
+.step b{display:block}
+.step span{color:rgba(255,255,255,.8);font-size:15.5px}
+.dep .media{display:flex;justify-content:center;gap:18px}
+.dep .media .phone{width:270px}
+.dep .media .phone.sm{width:240px;margin-top:70px}
+.note{margin-top:18px;font-size:14.5px;line-height:1.5;color:rgba(255,255,255,.78);border-left:3px solid var(--sun);padding:4px 0 4px 14px}
+.proy-cap{font-size:14px;color:rgba(255,255,255,.75);margin-top:6px}
+.proy{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
+.proy div{background:rgba(255,255,255,.1);border-radius:14px;padding:12px}
+.proy small{display:block;color:rgba(255,255,255,.75);font-size:13px}
+.proy b{font-size:22px;letter-spacing:-.02em}
+@media (max-width:600px){.proy b{font-size:16px;white-space:nowrap}.proy div{padding:10px}}
+@media (max-width:900px){.dep .wrap{grid-template-columns:1fr}.dep .media .phone.sm{display:none}.dep .media .phone{width:250px}}
+
+/* pdf */
+.pdf .doc{background:#fff;border-radius:14px;box-shadow:0 26px 60px rgba(14,30,43,.22);overflow:hidden;width:min(420px,100%);transform:rotate(-2deg);border:1px solid var(--line)}
+
+/* grid de extras */
+.extras{padding:80px 0}
+.extras h2{text-align:center;font-size:clamp(30px,4vw,42px)}
+.extras .sub{text-align:center;color:var(--muted);margin:12px auto 40px;max-width:620px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--white);border:1px solid var(--line);border-radius:var(--r);padding:24px;box-shadow:0 1px 2px rgba(14,30,43,.04)}
+.card .ic{font-size:30px;width:56px;height:56px;border-radius:16px;background:var(--teal-soft);display:grid;place-items:center;margin-bottom:14px}
+.card h3{font-size:20px;margin-bottom:6px}
+.card p{margin:0;color:var(--muted);font-size:16px}
+@media (max-width:900px){.grid{grid-template-columns:1fr 1fr}}
+@media (max-width:600px){.grid{grid-template-columns:1fr}}
+
+/* cómo empezar */
+.how{padding:80px 0;background:var(--navy);color:#fff}
+.how h2{text-align:center;font-size:clamp(30px,4vw,42px)}
+.how .row{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
+.how .c{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:var(--r);padding:26px}
+.how .c .n{font-size:15px;font-weight:900;color:var(--sun);letter-spacing:.08em}
+.how .c h3{font-size:22px;margin:8px 0}
+.how .c p{color:rgba(255,255,255,.8);margin:0}
+@media (max-width:800px){.how .row{grid-template-columns:1fr}}
+
+/* precio */
+.price{padding:90px 0}
+.price .box{max-width:760px;margin:0 auto;background:linear-gradient(160deg,#fff 0%,#F4FAFC 100%);border:2px solid var(--teal-soft);border-radius:32px;padding:40px;text-align:center;box-shadow:var(--shadow)}
+.price .free{display:inline-block;background:var(--sun-soft);color:#7A4E00;font-weight:800;padding:8px 16px;border-radius:999px}
+.price .amount{font-size:clamp(54px,9vw,80px);font-weight:900;letter-spacing:-.04em;color:var(--navy);margin:16px 0 0;line-height:1}
+.price .amount small{font-size:22px;color:var(--muted);font-weight:700;letter-spacing:0}
+.price .eq{color:var(--muted);margin:10px 0 24px}
+.price ul{list-style:none;padding:0;margin:0 auto 28px;display:grid;gap:10px;max-width:440px;text-align:left}
+.price li{position:relative;padding-left:26px}
+.price li:before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:900}
+
+/* faq */
+.faq{padding:20px 0 90px}
+.faq h2{text-align:center;font-size:clamp(30px,4vw,42px);margin-bottom:30px}
+.faq details{max-width:820px;margin:0 auto 12px;background:var(--bg);border-radius:18px;padding:18px 22px}
+.faq summary{font-weight:750;cursor:pointer;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+.faq summary:after{content:"+";font-size:24px;line-height:1;color:var(--teal)}
+.faq details[open] summary:after{content:"–"}
+.faq details p{color:var(--muted);margin:12px 0 0}
+
+/* cierre */
+.final{background:radial-gradient(900px 400px at 50% 0%,#13A0C4 0%,transparent 60%),linear-gradient(160deg,#082436,#0C3B5A);color:#fff;text-align:center;padding:90px 0}
+.final h2{font-size:clamp(32px,5vw,52px);max-width:820px;margin:0 auto}
+.final p{color:rgba(255,255,255,.85);font-size:19px;margin:16px auto 30px;max-width:600px}
+.final .ctas{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+footer{background:#061A27;color:rgba(255,255,255,.6);font-size:14px;padding:26px 0}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .6s ease,transform .6s ease}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.btn:hover{transform:none}}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="img/logo.png" alt="">Recaudo</a>
+    <nav class="links">
+      <a href="#funciones">Funciones</a>
+      <a href="#ahorro">Fondo del auto</a>
+      <a href="#precio">Precio</a>
+      <a class="btn sun" href="../">Entrar a la app</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <div class="copy">
+      <div class="plats"><span class="plat u">Uber</span><span class="plat c">Cabify</span></div>
+      <h1>Sabé cuánto <em>ganás de verdad</em> manejando.</h1>
+      <p class="lead">Recaudo junta lo que hacés en Uber y Cabify, le resta el seguro, la patente, la carga y el lavado, y te dice cuánto te queda. Todos los días, en tu celular.</p>
+      <div class="ctas">
+        <a class="btn sun" href="../">Probalo 14 días gratis →</a>
+        <a class="btn ghost" href="#funciones">Ver cómo funciona</a>
+      </div>
+      <div class="fine">Sin tarjeta para empezar · Funciona en Android, iPhone y PC</div>
+    </div>
+    <div class="phones" aria-hidden="true">
+      <div class="phone p2"><img src="img/resumen_nov.webp" alt="" loading="eager"></div>
+      <div class="phone p1"><img src="img/inicio.webp" alt="" loading="eager"></div>
+    </div>
+  </div>
+</section>
+
+<section class="stats">
+  <div class="wrap">
+    <div class="stat reveal"><b>10 seg</b><span>para cargar tu día</span></div>
+    <div class="stat reveal"><b>2 apps</b><span>Uber y Cabify juntas</span></div>
+    <div class="stat reveal"><b>$ por hora</b><span>por viaje y por km</span></div>
+    <div class="stat reveal"><b>1 PDF</b><span>con el resumen del mes</span></div>
+  </div>
+</section>
+
+<section class="pain">
+  <div class="wrap reveal">
+    <h2>Lo que marca la app de viajes no es lo que te queda en el bolsillo.</h2>
+    <p>Entre lo que cobrás y lo que te queda hay un montón de gastos que se pierden de vista. Recaudo los pone todos en la misma cuenta.</p>
+    <div class="chips">
+      <span class="chip minus">− Seguro anual</span>
+      <span class="chip minus">− Patente</span>
+      <span class="chip minus">− BPS / DGI</span>
+      <span class="chip minus">− Carga eléctrica o nafta</span>
+      <span class="chip minus">− Lavados</span>
+      <span class="chip minus">− Mantenimiento</span>
+      <span class="chip minus">− Desgaste del auto</span>
+    </div>
+  </div>
+</section>
+
+<!-- 1 · Inicio / objetivo -->
+<section class="feat" id="funciones">
+  <div class="wrap">
+    <div class="media reveal">
+      <div class="phone"><img src="img/inicio.webp" alt="Pantalla de inicio de Recaudo con la ganancia del mes, el porcentaje de la meta y lo que falta por día" loading="lazy"></div>
+      <div class="phone sm"><img src="img/inicio2.webp" alt="Mensajes de aliento: racha de días, mejor día del mes y ganancia por hora" loading="lazy"></div>
+    </div>
+    <div class="reveal">
+      <span class="tag">🎯 Objetivo del mes</span>
+      <h2>Ponete una meta y la app te lleva hasta ella.</h2>
+      <p>Elegís cuánto querés ganar limpio en el mes y Recaudo lo convierte en números de todos los días.</p>
+      <ul class="ticks">
+        <li>Cuánto te falta <b>por día, por semana y en lo que queda del mes</b>.</li>
+        <li>Si vas adelantado o atrasado respecto al ritmo que necesitás.</li>
+        <li>Mensajes que te alientan: tu mejor día, tu racha cargando, cuánto ganás por hora.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · Cargar -->
+<section class="feat alt bg-soft">
+  <div class="wrap">
+    <div class="media reveal">
+      <div class="phone"><img src="img/cargar.webp" alt="Pantalla para cargar los ingresos del día en Uber y Cabify, con horas, viajes y kilómetros" loading="lazy"></div>
+    </div>
+    <div class="reveal">
+      <span class="tag">⚡ Carga rápida</span>
+      <h2>Terminás el día, ponés dos números y listo.</h2>
+      <p>Lo que hiciste en Uber, lo que hiciste en Cabify. Si querés, las horas, los viajes y los kilómetros.</p>
+      <ul class="ticks">
+        <li>Te calcula <b>cuánto ganás por hora, por viaje y por kilómetro</b>.</li>
+        <li>¿Te olvidaste un día? Lo cargás después, sin problema.</li>
+        <li>Recordatorio diario a la hora que elijas para que no se te pase.</li>
+        <li>Funciona aunque no tengas señal: se sincroniza solo cuando volvés a tener.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 3 · Resumen -->
+<section class="feat">
+  <div class="wrap">
+    <div class="media reveal">
+      <div class="phone"><img src="img/resumen_nov.webp" alt="Resumen del mes con gráfica de barras: al tocar una barra muestra el monto de ese día" loading="lazy"></div>
+      <div class="phone sm"><img src="img/resumen_anio.webp" alt="Resumen del año mes por mes" loading="lazy"></div>
+    </div>
+    <div class="reveal">
+      <span class="tag">📊 Resumen</span>
+      <h2>Tu plata por día, semana, mes y año.</h2>
+      <p>Gráficas claras con Uber y Cabify por separado. Tocás una barra y ves el monto de ese día o de ese mes.</p>
+      <ul class="ticks">
+        <li>Ingresos, gastos fijos, otros gastos y <b>ganancia real</b>.</li>
+        <li>Días trabajados, promedio por día, por hora y por viaje.</li>
+        <li>Compará meses y descubrí qué te rinde más.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 4 · Gastos -->
+<section class="feat alt bg-soft">
+  <div class="wrap">
+    <div class="media reveal">
+      <div class="phone"><img src="img/gastos.webp" alt="Pantalla de gastos: fijos del mes, cargas eléctricas, lavados y mantenimiento" loading="lazy"></div>
+    </div>
+    <div class="reveal">
+      <span class="tag">🧾 Gastos</span>
+      <h2>Todos los gastos del auto, en un solo lugar.</h2>
+      <p>Los gastos que pagás una vez al año, como el seguro o la patente, se reparten en los 12 meses para que cada mes refleje lo que realmente cuesta trabajar.</p>
+      <ul class="ticks">
+        <li>Fijos: seguro, patente, BPS / DGI, cuota del auto… los que quieras.</li>
+        <li>Del día a día: <b>carga eléctrica o nafta</b>, lavados, mantenimiento y otros.</li>
+        <li>Sirve para autos eléctricos y a combustible.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · NUEVO: Depreciación -->
+<section class="dep" id="ahorro">
+  <div class="wrap">
+    <div class="reveal">
+      <span class="tag new">✨ Nuevo</span>
+      <h2>Un fondo para tu próximo auto, mes a mes.</h2>
+      <p>El auto se gasta con cada kilómetro. Recaudo te ayuda a ir guardando de a poco para cambiarlo o para cubrir una rotura grande sin que te agarre de sorpresa.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div><b>Cerrás el mes</b><span>La app te muestra todo lo que ingresaste ese mes, sin descontar gastos.</span></div></div>
+        <div class="step"><span class="n">2</span><div><b>Te sugiere apartar el 10%</b><span>Podés elegir 5, 10, 15 o 20%. Decidís vos si este mes aportás o no.</span></div></div>
+        <div class="step"><span class="n">3</span><div><b>Ves crecer tu fondo</b><span>El total ahorrado, qué meses aportaste y cuáles no, y cuánto vas a tener en 3 o 4 años.</span></div></div>
+      </div>
+      <div class="proy-cap">Ejemplo: aportando $ 8.000 por mes</div>
+      <div class="proy">
+        <div><small>En 1 año</small><b>$ 96.000</b></div>
+        <div><small>En 3 años</small><b>$ 288.000</b></div>
+        <div><small>En 4 años</small><b>$ 384.000</b></div>
+      </div>
+      <p class="note">Recaudo lleva el registro y te recuerda cada mes; no guarda ni mueve dinero. Separar esa plata y no gastarla depende de cada conductor.</p>
+    </div>
+    <div class="media reveal">
+      <div class="phone"><img src="img/depre.webp" alt="Fondo de depreciación del vehículo: total ahorrado, proyección a 1, 3 y 4 años y meses en los que aportó o no" loading="lazy"></div>
+      <div class="phone sm"><img src="img/dep_modal.webp" alt="Aviso de cierre de mes: ingresaste $ 79.370, ¿apartás el 10%?" loading="lazy"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 · PDF -->
+<section class="feat pdf">
+  <div class="wrap">
+    <div class="media reveal">
+      <div class="doc"><img src="img/informe.webp" alt="Informe mensual en PDF con ingresos, gastos, ganancia e indicadores" loading="lazy"></div>
+    </div>
+    <div class="reveal">
+      <span class="tag">📄 Informe mensual</span>
+      <h2>El resumen del mes en PDF, listo para compartir.</h2>
+      <p>Con un toque generás un informe prolijo de cualquier mes: para tu contador, para presentar en el banco o para tener tus números ordenados.</p>
+      <ul class="ticks">
+        <li>Ingresos por plataforma, gastos y ganancia.</li>
+        <li>Indicadores: por hora, por viaje, por km y energía por km.</li>
+        <li>Lo mandás por WhatsApp o mail directo desde el celular.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="extras bg-soft">
+  <div class="wrap">
+    <h2 class="reveal">Pensada para el que maneja todo el día</h2>
+    <p class="sub reveal">Simple, rápida y sin vueltas.</p>
+    <div class="grid">
+      <div class="card reveal"><div class="ic">📲</div><h3>Se instala como app</h3><p>Sin pasar por ninguna tienda: un botón y te queda el ícono en el celular o la computadora.</p></div>
+      <div class="card reveal"><div class="ic">☁️</div><h3>Tus datos en la nube</h3><p>Si cambiás o perdés el celular, entrás con tu cuenta y está todo.</p></div>
+      <div class="card reveal"><div class="ic">📶</div><h3>Anda sin señal</h3><p>Cargás igual y se sube solo cuando vuelve la conexión.</p></div>
+      <div class="card reveal"><div class="ic">🔔</div><h3>Recordatorio diario</h3><p>Un aviso a la hora que elijas si todavía no cargaste el día.</p></div>
+      <div class="card reveal"><div class="ic">🔒</div><h3>Privada</h3><p>Tus números son tuyos: nadie más los ve. Y los podés descargar cuando quieras.</p></div>
+      <div class="card reveal"><div class="ic">🇺🇾</div><h3>Hecha en Uruguay</h3><p>En pesos, con BPS, DGI y la realidad del conductor de acá.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="how">
+  <div class="wrap">
+    <h2 class="reveal">Empezás en 2 minutos</h2>
+    <div class="row">
+      <div class="c reveal"><div class="n">PASO 1</div><h3>Creá tu cuenta</h3><p>Con tu email. Tenés 14 días para probar todo, sin pagar nada.</p></div>
+      <div class="c reveal"><div class="n">PASO 2</div><h3>Poné tus gastos fijos</h3><p>Seguro, patente, BPS. Una sola vez, la app se encarga del resto.</p></div>
+      <div class="c reveal"><div class="n">PASO 3</div><h3>Cargá tu día</h3><p>Al terminar de manejar, dos números. Y mirá cómo se ordenan tus cuentas.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="price" id="precio">
+  <div class="wrap">
+    <div class="box reveal">
+      <span class="free">🎁 <span class="js-dias">14</span> días gratis para probar</span>
+      <div class="amount"><span class="js-precio">$ 490</span> <small>por mes</small></div>
+      <div class="eq">Menos de lo que hacés en un viaje corto.</div>
+      <ul>
+        <li>Todas las funciones, sin límites</li>
+        <li>Débito automático con Mercado Pago, o pago manual</li>
+        <li>Cancelás cuando quieras, sin permanencia</li>
+        <li>Soporte por WhatsApp</li>
+      </ul>
+      <a class="btn dark" href="../">Crear mi cuenta gratis →</a>
+    </div>
+  </div>
+</section>
+
+<section class="faq">
+  <div class="wrap">
+    <h2 class="reveal">Preguntas frecuentes</h2>
+    <details class="reveal"><summary>¿Tengo que bajar algo de la tienda?</summary><p>No. Entrás desde el navegador y tocás “Instalar”: te queda el ícono como cualquier app. Funciona en Android, iPhone y computadora.</p></details>
+    <details class="reveal"><summary>¿Se conecta solo con Uber y Cabify?</summary><p>No, y es a propósito: no te pedimos tus contraseñas de Uber ni de Cabify. Cargás los totales del día en segundos y tus cuentas quedan en tu poder.</p></details>
+    <details class="reveal"><summary>¿Qué pasa cuando terminan los 14 días?</summary><p>Si te sirvió, activás la suscripción y seguís como si nada. Si no, no se cobra nada: tus datos quedan guardados por si volvés.</p></details>
+    <details class="reveal"><summary>¿Cómo funciona el fondo de depreciación?</summary><p>Al cerrar cada mes, la app te muestra lo que ingresaste y te sugiere apartar un porcentaje (10% por defecto). Vos decidís si aportás. Recaudo lleva la cuenta y te muestra el total y la proyección; el dinero lo separás y lo guardás vos, en tu cuenta o caja de ahorro.</p></details>
+    <details class="reveal"><summary>¿Sirve si mi auto es a nafta?</summary><p>Sí. Elegís si tu auto es eléctrico o a combustible y la app adapta las categorías de gastos.</p></details>
+    <details class="reveal"><summary>¿Mis datos están seguros?</summary><p>Se guardan en la nube, en servidores seguros, y solo vos podés verlos entrando con tu cuenta. Además podés descargarlos en una planilla cuando quieras.</p></details>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap reveal">
+    <h2>Manejás muchas horas. Que cada una cuente.</h2>
+    <p>Probá Recaudo gratis durante <span class="js-dias">14</span> días y empezá a ver tus números de verdad.</p>
+    <div class="ctas">
+      <a class="btn sun" href="../">Empezar gratis →</a>
+      <a class="btn wa js-wa" href="#" hidden>💬 Consultar por WhatsApp</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© <span id="anio">2026</span> Recaudo · Montevideo, Uruguay</span>
+    <span>Recaudo no está afiliada a Uber ni a Cabify.</span>
+  </div>
+</footer>
+
+<script src="../config.js"></script>
+<script>
+(() => {
+  document.getElementById('anio').textContent = new Date().getFullYear();
+  // animaciones suaves al bajar
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 }) : null;
+  document.querySelectorAll('.reveal').forEach(el => io ? io.observe(el) : el.classList.add('in'));
+  // precio, días de prueba y WhatsApp siempre al día (los define el panel de administración)
+  const C = window.RECAUDO_CONFIG;
+  if (!C || !C.SUPABASE_URL) return;
+  fetch(C.SUPABASE_URL + '/rest/v1/config_app?select=precio,moneda,dias_prueba,whatsapp&id=eq.1', { headers: { apikey: C.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + C.SUPABASE_ANON_KEY } })
+    .then(r => r.ok ? r.json() : []).then(([c]) => {
+      if (!c) return;
+      const precio = (c.moneda || '$') + ' ' + Math.round(+c.precio).toLocaleString('es-UY');
+      document.querySelectorAll('.js-precio').forEach(e => e.textContent = precio);
+      if (c.dias_prueba) document.querySelectorAll('.js-dias').forEach(e => e.textContent = c.dias_prueba);
+      const wa = String(c.whatsapp || '').replace(/\D/g, '');
+      if (wa) document.querySelectorAll('.js-wa').forEach(a => { a.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hola! Quiero saber más sobre Recaudo'); a.hidden = false; });
+    }).catch(() => {});
+})();
+</script>
+</body>
+</html>

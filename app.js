@@ -5,7 +5,7 @@
 // =====================================================================
 (() => {
   'use strict';
-  const VERSION = '1.3.1';
+  const VERSION = '1.4.0';
   const C = window.Calc;
   const $ = id => document.getElementById(id);
   const CFG = window.RECAUDO_CONFIG || {};
@@ -28,7 +28,7 @@
   // ------------------------------------------------------------------
   // Estado
   // ------------------------------------------------------------------
-  const vacio = () => ({ ingresos: {}, fijos: [], gastos: [], ajustes: { objetivo: 40000, dias_trabajo: [1, 2, 3, 4, 5, 6], vehiculo: null } });
+  const vacio = () => ({ ingresos: {}, fijos: [], gastos: [], ajustes: { objetivo: 40000, dias_trabajo: [1, 2, 3, 4, 5, 6], vehiculo: null, dep_porcentaje: 10 }, dep: {} });
   const S = { user: null, cuenta: null, data: vacio(), queue: [], view: 'inicio', fecha: hoyISO(), rPer: 'semana', rRef: hoyISO(), gMes: C.inicioMes(hoyISO()), cat: 'carga', fijoEdit: null, sync: 'ok', prevCumplido: null };
 
   const K = () => `recaudo.${S.user.id}`;
@@ -73,9 +73,11 @@
   const COLS_ING = 'fecha,uber,cabify,horas,viajes,km';
   const COLS_FIJ = 'id,nombre,monto,periodo,orden,creado';
   const COLS_GAS = 'id,fecha,categoria,monto,nota,creado';
-  const COLS_AJU = 'objetivo,dias_trabajo,vehiculo,recordatorio';
+  const COLS_AJU = 'objetivo,dias_trabajo,vehiculo,recordatorio,dep_porcentaje';
+  const COLS_DEP = 'mes,ingresos,porcentaje,monto,aporto,decidido';
+  const mapDep = r => ({ ingresos: +r.ingresos, porcentaje: +r.porcentaje, monto: +r.monto, aporto: !!r.aporto, decidido: r.decidido });
   const mapIng = r => ({ uber: +r.uber, cabify: +r.cabify, horas: r.horas == null ? null : +r.horas, viajes: r.viajes, km: r.km == null ? null : +r.km });
-  const mapAju = a => ({ objetivo: +a.objetivo, dias_trabajo: a.dias_trabajo, vehiculo: a.vehiculo || null, recordatorio: a.recordatorio || null });
+  const mapAju = a => ({ objetivo: +a.objetivo, dias_trabajo: a.dias_trabajo, vehiculo: a.vehiculo || null, recordatorio: a.recordatorio || null, dep_porcentaje: a.dep_porcentaje == null ? 10 : +a.dep_porcentaje });
   const ordenFijos = l => l.sort((a, b) => (a.orden || 0) - (b.orden || 0) || String(a.creado).localeCompare(String(b.creado)));
   const DIA_MS = 864e5;
 
@@ -90,11 +92,12 @@
       (Date.parse(ahora) - Date.parse(sync.completo)) < 7 * DIA_MS;
 
     if (!incremental) {
-      const [ing, fij, gas, aj] = await Promise.all([
+      const [ing, fij, gas, aj, dep] = await Promise.all([
         traerTodo('ingresos', COLS_ING),
         traerTodo('gastos_fijos', COLS_FIJ),
         traerTodo('gastos', COLS_GAS),
-        sb.from('ajustes').select(COLS_AJU).maybeSingle()
+        sb.from('ajustes').select(COLS_AJU).maybeSingle(),
+        traerTodo('depreciacion', COLS_DEP)
       ]);
       if (S.queue.length) return false; // se cargó algo mientras descargábamos
       if (aj.error) throw aj.error;
@@ -103,6 +106,7 @@
       d.fijos = ordenFijos(fij.map(f => ({ ...f, monto: +f.monto })));
       d.gastos = gas.map(g => ({ ...g, monto: +g.monto }));
       if (aj.data) d.ajustes = mapAju(aj.data);
+      for (const r of dep) d.dep[r.mes] = mapDep(r);
       d.sync = { desde: ahora || null, completo: ahora || null };
       S.data = d; guardarLocal();
       return true;
@@ -111,29 +115,32 @@
     // incremental: 2 minutos de margen hacia atrás por seguridad (los cambios repetidos no molestan)
     const desde = new Date(Date.parse(sync.desde) - 120000).toISOString();
     const nuevos = q => q.gt('actualizado', desde);
-    const [ing, fij, gas, aj, del] = await Promise.all([
+    const [ing, fij, gas, aj, del, dep] = await Promise.all([
       traerTodo('ingresos', COLS_ING, nuevos),
       traerTodo('gastos_fijos', COLS_FIJ, nuevos),
       traerTodo('gastos', COLS_GAS, nuevos),
       sb.from('ajustes').select(COLS_AJU).gt('actualizado', desde).maybeSingle(),
-      traerTodo('eliminados', 'tabla,clave', q => q.gt('momento', desde))
+      traerTodo('eliminados', 'tabla,clave', q => q.gt('momento', desde)),
+      traerTodo('depreciacion', COLS_DEP, nuevos)
     ]);
     if (S.queue.length) return false;
     if (aj.error) throw aj.error;
-    const d = S.data;
+    const d = S.data; d.dep = d.dep || {};
     for (const e of del) {
       if (e.tabla === 'ingresos') delete d.ingresos[e.clave];
       else if (e.tabla === 'gastos') d.gastos = d.gastos.filter(g => g.id !== e.clave);
       else if (e.tabla === 'gastos_fijos') d.fijos = d.fijos.filter(f => f.id !== e.clave);
+      else if (e.tabla === 'depreciacion') delete d.dep[e.clave];
     }
     for (const r of ing) d.ingresos[r.fecha] = mapIng(r);
     for (const f of fij) { const x = { ...f, monto: +f.monto }; const i = d.fijos.findIndex(y => y.id === x.id); if (i >= 0) d.fijos[i] = x; else d.fijos.push(x); }
     ordenFijos(d.fijos);
     for (const g of gas) { const x = { ...g, monto: +g.monto }; const i = d.gastos.findIndex(y => y.id === x.id); if (i >= 0) d.gastos[i] = x; else d.gastos.push(x); }
     if (aj.data) d.ajustes = mapAju(aj.data);
+    for (const r of dep) d.dep[r.mes] = mapDep(r);
     d.sync = { desde: ahora, completo: sync.completo };
     guardarLocal();
-    return ing.length + fij.length + gas.length + del.length + (aj.data ? 1 : 0) > 0;
+    return ing.length + fij.length + gas.length + del.length + dep.length + (aj.data ? 1 : 0) > 0;
   }
 
   async function refrescarCuenta() {
@@ -154,6 +161,8 @@
       case 'fijo_del':    return sb.from('gastos_fijos').delete().eq('id', op.id);
       case 'gasto':       return sb.from('gastos').upsert({ ...op.row, user_id: uid });
       case 'gasto_del':   return sb.from('gastos').delete().eq('id', op.id);
+      case 'dep':         return sb.from('depreciacion').upsert({ ...op.row, user_id: uid }, { onConflict: 'user_id,mes' });
+      case 'dep_del':     return sb.from('depreciacion').delete().eq('mes', op.mes);
       case 'ajustes':     return sb.from('ajustes').upsert({ ...op.row, user_id: uid, actualizado: new Date().toISOString() }, { onConflict: 'user_id' });
       default: return { error: null };
     }
@@ -327,7 +336,7 @@
   // ------------------------------------------------------------------
   // Navegación
   // ------------------------------------------------------------------
-  const TITULOS = { inicio: 'Inicio', cargar: 'Cargar ingresos', resumen: 'Resumen', gastos: 'Gastos' };
+  const TITULOS = { inicio: 'Inicio', cargar: 'Cargar ingresos', resumen: 'Resumen', gastos: 'Gastos', depre: 'Depreciación del vehículo' };
   function ir(v) {
     S.view = v;
     document.querySelectorAll('.view').forEach(s => s.hidden = s.id !== 'v-' + v);
@@ -345,6 +354,8 @@
     if (S.view === 'cargar') pintarCargar();
     if (S.view === 'resumen') pintarResumen();
     if (S.view === 'gastos') pintarGastos();
+    if (S.view === 'depre') pintarDepre();
+    pintarDepDot();
   }
 
   // ------------------------------------------------------------------
@@ -517,6 +528,7 @@
     else if (!m.cumplido && S.fecha === hoyISO() && m.hoyIng >= m.porDia && m.porDia > 0) t = '✅ ¡Meta de hoy cumplida!';
     else if (!m.cumplido) t += ` · vas ${Math.floor(m.progreso * 100)}% de la meta del mes`;
     toast(t);
+    if (S.fecha === hoyISO() && hoyISO() === C.finMes(hoyISO())) setTimeout(avisarDep, 1800);   // último día del mes
     if (m.cumplido && !antes.cumplido) confeti();
     S.prevCumplido = m.cumplido;
     if (S.fecha === hoyISO()) ir('inicio'); else pintarCargar();
@@ -632,13 +644,13 @@
     if (S.rPer === 'anio') {
       for (let k = 0; k < 12; k++) {
         const ini = `${a.slice(0, 4)}-${C.pad(k + 1)}-01`; const r = C.ingresosRango(S.data.ingresos, ini, C.finMes(ini));
-        barras.push({ l: MESES[k].slice(0, 1).toUpperCase(), u: r.uber, c: r.cabify, hoy: ini === C.inicioMes(hoyISO()) });
+        barras.push({ l: MESES[k].slice(0, 1).toUpperCase(), t: cap(MESES[k]) + ' ' + a.slice(0, 4), u: r.uber, c: r.cabify, hoy: ini === C.inicioMes(hoyISO()), futuro: ini > hoyISO() });
       }
     } else {
       for (let d = a; d <= b; d = C.addDays(d, 1)) {
         const x = S.data.ingresos[d] || {}; const day = C.parse(d);
         const l = S.rPer === 'semana' ? 'LMMJVSD'[(day.getDay() + 6) % 7] : (day.getDate() % 5 === 0 || day.getDate() === 1 ? String(day.getDate()) : '');
-        barras.push({ l, u: C.num(x.uber), c: C.num(x.cabify), hoy: d === hoyISO() });
+        barras.push({ l, t: cap(fechaCorta(d)), u: C.num(x.uber), c: C.num(x.cabify), hoy: d === hoyISO(), futuro: d > hoyISO() });
       }
     }
     // línea de meta diaria (o mensual en el año)
@@ -656,14 +668,190 @@
       const cx = gw * i + gw / 2, x0 = cx - bw / 2;
       if (x.hoy) s += `<rect class="today-bar" x="${gw * i}" y="${top}" width="${gw}" height="${H - top - bot}"/>`;
       const hu = (H - top - bot) * x.u / max, hc = (H - top - bot) * x.c / max;
-      if (hu > 0) s += `<rect class="bu" x="${x0}" y="${H - bot - hu}" width="${bw}" height="${hu}" rx="2"/>`;
-      if (hc > 0) s += `<rect class="bc" x="${x0}" y="${H - bot - hu - hc}" width="${bw}" height="${hc}" rx="2"/>`;
+      if (hu > 0) s += `<rect class="bu" data-i="${i}" x="${x0}" y="${H - bot - hu}" width="${bw}" height="${hu}" rx="2"/>`;
+      if (hc > 0) s += `<rect class="bc" data-i="${i}" x="${x0}" y="${H - bot - hu - hc}" width="${bw}" height="${hc}" rx="2"/>`;
       if (x.l) s += `<text class="ax" x="${cx}" y="${H - 4}" text-anchor="middle">${x.l}</text>`;
+      s += `<rect class="hit" data-i="${i}" x="${gw * i}" y="0" width="${gw}" height="${H}"/>`;
     });
     if (meta > 0) s += `<line class="meta" x1="0" x2="${W}" y1="${y(meta)}" y2="${y(meta)}"/>`;
     s += '</svg>';
-    box.innerHTML = s + (meta > 0 ? `<div class="small muted" style="margin-top:4px">- - - meta ${S.rPer === 'anio' ? 'del mes' : 'por día'}: ${fmt(meta)}</div>` : '');
+    box.innerHTML = '<div class="tip" id="rTip" hidden></div>' + s +
+      `<div class="small muted chart-foot"><span>${meta > 0 ? `- - - meta ${S.rPer === 'anio' ? 'del mes' : 'por día'}: ${fmt(meta)}` : ''}</span></div>`;
+    // barra elegida: se mantiene hasta que se elige otra (o se cambia de período)
+    const clave = S.rPer + '|' + a;
+    if (S.rSelClave !== clave) { S.rSelClave = clave; S.rSel = null; }
+    S.rBarras = barras; S.rW = W;
+    marcarBarra(S.rSel);
   }
+  function marcarBarra(i) {
+    const box = $('rChart'), tip = $('rTip'); if (!tip) return;
+    const barras = S.rBarras || [];
+    const x = i == null ? null : barras[i];
+    box.classList.toggle('has-sel', !!x);
+    box.querySelectorAll('.bu,.bc').forEach(el => el.classList.toggle('sel', !!x && +el.dataset.i === i));
+    if (!x) { tip.className = 'tip vacio'; tip.style.left = ''; tip.innerHTML = '👆 Tocá una barra para ver el monto'; tip.hidden = false; return; }
+    tip.className = 'tip';
+    S.rSel = i;
+    const tot = x.u + x.c;
+    tip.innerHTML = `<small>${esc(x.t)}</small><b>${tot ? fmt(tot) : (x.futuro ? 'Todavía no llegó' : 'Sin ingresos')}</b>` +
+      (tot ? `<span><i class="dot uber"></i>${fmt(x.u)} <i class="dot cabify"></i>${fmt(x.c)}</span>` : '');
+    tip.hidden = false;
+    // ubicar el cartel sobre la barra, sin salirse de la tarjeta
+    const n = barras.length, pct = (i + .5) / n;
+    const bw = box.clientWidth, tw = tip.offsetWidth;
+    const left = Math.max(0, Math.min(bw - tw, pct * bw - tw / 2));
+    tip.style.left = left + 'px';
+    tip.style.setProperty('--flecha', Math.max(10, Math.min(tw - 10, pct * bw - left)) + 'px');
+  }
+  {
+    const elegir = e => { const h = e.target.closest && e.target.closest('.hit'); if (h) marcarBarra(+h.dataset.i); };
+    $('rChart').addEventListener('click', elegir);
+    $('rChart').addEventListener('pointermove', e => { if (e.pointerType === 'mouse') elegir(e); });
+  }
+
+  // ------------------------------------------------------------------
+  // DEPRECIACIÓN DEL VEHÍCULO (fondo de ahorro mes a mes)
+  // ------------------------------------------------------------------
+  const DEP_PCTS = [5, 10, 15, 20];
+  const depPct = () => +(S.data.ajustes.dep_porcentaje || 10);
+  const ingresosMes = ini => C.ingresosRango(S.data.ingresos, ini, C.finMes(ini)).total;
+  const nombreMes = ini => { const d = C.parse(ini); return cap(MESES[d.getMonth()]) + ' ' + d.getFullYear(); };
+  // Meses con ingresos, desde el primero hasta el último "cerrado".
+  // El mes actual se puede decidir recién el último día, una vez cargado ese día.
+  function mesesDep() {
+    const fechas = Object.keys(S.data.ingresos).filter(f => C.totalDia(S.data.ingresos[f]) > 0).sort();
+    const decididos = Object.keys(S.data.dep || {}).sort();
+    const primero = [fechas[0], decididos[0]].filter(Boolean).sort()[0];
+    if (!primero) return [];
+    const hoy = hoyISO(), mesHoy = C.inicioMes(hoy);
+    const actualCerrable = hoy === C.finMes(hoy) && !!S.data.ingresos[hoy];
+    const out = [];
+    for (let m = C.inicioMes(primero); m <= mesHoy; m = C.addMonths(m, 1)) {
+      const dec = S.data.dep[m];
+      const ing = ingresosMes(m);
+      if (m === mesHoy && !actualCerrable && !dec) continue;
+      if (!dec && !ing) continue;
+      out.push({ mes: m, ing, dec });
+    }
+    return out;
+  }
+  const pendientesDep = () => mesesDep().filter(x => !x.dec);
+  function pintarDepDot() { const d = $('depDot'); if (d) d.hidden = !pendientesDep().length; }
+
+  let dq = null;   // mes que se está decidiendo
+  function abrirDep(mes) {
+    const ing = ingresosMes(mes), dec = S.data.dep[mes];
+    dq = { mes, ing, pct: dec && dec.aporto ? dec.porcentaje : depPct() };
+    const d = C.parse(mes);
+    $('dqTitulo').textContent = `Cierre de ${MESES[d.getMonth()]}${d.getFullYear() !== C.parse(hoyISO()).getFullYear() ? ' ' + d.getFullYear() : ''}`;
+    $('dqIng').textContent = fmt(ing);
+    pintarDq();
+    abrir('dlgDep');
+  }
+  function pintarDq() {
+    const pcts = [...new Set([...DEP_PCTS, dq.pct])].sort((a, b) => a - b);
+    $('dqChips').innerHTML = pcts.map(p => `<button type="button" role="radio" data-p="${p}" aria-checked="${p === dq.pct}">${String(p).replace('.', ',')}%</button>`).join('');
+    $('dqPctTxt').textContent = String(dq.pct).replace('.', ',') + '%';
+    $('dqMonto').textContent = fmt(Math.round(dq.ing * dq.pct / 100));
+  }
+  $('dqChips').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; dq.pct = +b.dataset.p; pintarDq(); });
+  function decidirDep(aporto) {
+    if (!dq || bloqueado()) return;
+    const row = { mes: dq.mes, ingresos: Math.round(dq.ing), porcentaje: dq.pct, monto: aporto ? Math.round(dq.ing * dq.pct / 100) : 0, aporto, decidido: new Date().toISOString() };
+    S.data.dep[dq.mes] = mapDep(row);
+    encolar({ t: 'dep', row });
+    cerrar('dlgDep');
+    toast(aporto ? `🐷 Sumaste ${fmt(row.monto)} a tu fondo` : 'Anotado: este mes no aportaste');
+    dq = null;
+    pintar();
+    setTimeout(avisarDep, 600);   // si quedan otros meses sin decidir
+  }
+  $('dqSi').addEventListener('click', () => decidirDep(true));
+  $('dqNo').addEventListener('click', () => decidirDep(false));
+
+  // Aviso automático al abrir la app: una vez por día y por mes pendiente
+  function avisarDep() {
+    if (!S.user || !puedeEditar() || $('dlgDep').open || document.querySelector('dialog[open]')) return;
+    const p = pendientesDep(); if (!p.length) return;
+    const mes = p[p.length - 1].mes;
+    const k = K() + '.depAviso';
+    let vistos = {}; try { vistos = JSON.parse(localStorage.getItem(k) || '{}'); } catch {}
+    if (vistos[mes] === hoyISO()) return;
+    vistos[mes] = hoyISO(); try { localStorage.setItem(k, JSON.stringify(vistos)); } catch {}
+    abrirDep(mes);
+  }
+
+  function pintarDepre() {
+    const meses = mesesDep();
+    const aportes = meses.filter(x => x.dec && x.dec.aporto);
+    const total = aportes.reduce((t, x) => t + x.dec.monto, 0);
+    const decididos = meses.filter(x => x.dec).length;
+    $('depTotal').textContent = fmt(total);
+    $('depSub').textContent = decididos
+      ? `Aportaste ${aportes.length} de ${plural(decididos, 'mes', 'meses')}`
+      : 'Todavía no hay meses cerrados';
+    // proyección con el promedio de los meses decididos
+    const prom = aportes.length ? total / aportes.length : 0;
+    const base = prom || (meses.length ? ingresosMes(meses[meses.length - 1].mes) * depPct() / 100 : 0);
+    $('depProy').innerHTML = base > 0 ? `
+      <div class="lbl">${prom ? 'Si seguís aportando' : 'Si aportás'} ${fmt(base)} por mes, vas a juntar</div>
+      <div class="dep-proy-row">
+        <div><span>En 1 año</span><b>${fmt(total + base * 12)}</b></div>
+        <div><span>En 3 años</span><b>${fmt(total + base * 36)}</b></div>
+        <div><span>En 4 años</span><b>${fmt(total + base * 48)}</b></div>
+      </div>` : '<div class="lbl">Cuando cierres tu primer mes vas a ver acá cuánto podrías juntar en 3 y 4 años.</div>';
+
+    const pend = meses.filter(x => !x.dec);
+    const bp = $('depPend');
+    bp.hidden = !pend.length;
+    if (pend.length) {
+      const u = pend[pend.length - 1];
+      bp.innerHTML = `<span class="ic">🗓️</span><span class="tx"><b>${pend.length > 1 ? `Tenés ${pend.length} meses sin decidir` : `Cerraste ${MESES[C.parse(u.mes).getMonth()]}`}</b><small>Ingresaste ${fmt(u.ing)} · sugerido ${fmt(u.ing * depPct() / 100)}</small></span><span class="go">Decidir ›</span>`;
+      bp.dataset.mes = u.mes;
+    }
+
+    // gráfica: aporte de cada mes (últimos 12)
+    const ult = meses.slice(-12);
+    if (!ult.length) $('depChart').innerHTML = '<div class="empty">Tus aportes mes a mes van a aparecer acá.</div>';
+    else {
+      const max = Math.max(1, ...ult.map(x => x.dec ? x.dec.monto : x.ing * depPct() / 100));
+      const W = 320, H = 130, top = 16, bot = 18, n = Math.max(ult.length, 6), gw = W / n, bw = Math.min(30, gw * .62);
+      let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Aportes por mes">`;
+      g += `<line class="gl" x1="0" x2="${W}" y1="${H - bot}" y2="${H - bot}"/>`;
+      ult.forEach((x, i) => {
+        const cx = gw * i + gw / 2;
+        const v = x.dec ? x.dec.monto : x.ing * depPct() / 100;
+        const h = Math.max(3, (H - top - bot) * v / max);
+        const cls = !x.dec ? 'pe' : (x.dec.aporto ? 'si' : 'no');
+        if (cls === 'no') g += `<text class="nx" x="${cx}" y="${H - bot - 6}" text-anchor="middle">✕</text>`;
+        else g += `<rect class="${cls}" x="${cx - bw / 2}" y="${H - bot - h}" width="${bw}" height="${h}" rx="3"/>`;
+        if (cls === 'si') g += `<text class="vl" x="${cx}" y="${H - bot - h - 4}" text-anchor="middle">${v >= 1000 ? (v / 1000).toFixed(1).replace('.', ',') + 'k' : Math.round(v)}</text>`;
+        const mm = C.parse(x.mes);
+        g += `<text class="ax" x="${cx}" y="${H - 4}" text-anchor="middle">${MESES[mm.getMonth()].slice(0, 3)}</text>`;
+      });
+      $('depChart').innerHTML = g + '</svg>';
+    }
+
+    // lista
+    $('depList').innerHTML = meses.length ? [...meses].reverse().map(x => {
+      const cambio = x.dec && x.dec.aporto && Math.abs(Math.round(x.ing) - x.dec.ingresos) >= 1;
+      if (!x.dec) return `<button class="item" type="button" data-dm="${x.mes}"><span class="ic dep-ic pe">⏳</span><span class="tx"><b>${nombreMes(x.mes)}</b><small>Ingresaste ${fmt(x.ing)} · falta decidir</small></span><span class="am dep-am pe">Decidir</span></button>`;
+      if (x.dec.aporto) return `<button class="item" type="button" data-dm="${x.mes}"><span class="ic dep-ic si">✅</span><span class="tx"><b>${nombreMes(x.mes)}</b><small>${cambio ? `⚠️ Cargaste ingresos después · tocá para actualizar` : `${String(x.dec.porcentaje).replace('.', ',')}% de ${fmt(x.dec.ingresos)}`}</small></span><span class="am dep-am si">+ ${fmt(x.dec.monto)}</span></button>`;
+      return `<button class="item" type="button" data-dm="${x.mes}"><span class="ic dep-ic no">✕</span><span class="tx"><b>${nombreMes(x.mes)}</b><small>Ingresaste ${fmt(x.dec.ingresos)}</small></span><span class="am dep-am no">No aportó</span></button>`;
+    }).join('') : '<div class="empty">Cuando termine tu primer mes con ingresos te vamos a preguntar si querés apartar el ' + depPct() + '%.</div>';
+
+    // % sugerido
+    $('depPctChips').innerHTML = [...new Set([...DEP_PCTS, depPct()])].sort((a, b) => a - b)
+      .map(p => `<button type="button" role="radio" data-p="${p}" aria-checked="${p === depPct()}">${String(p).replace('.', ',')}%</button>`).join('');
+  }
+  $('depPend').addEventListener('click', () => abrirDep($('depPend').dataset.mes));
+  $('depList').addEventListener('click', e => { const b = e.target.closest('[data-dm]'); if (b) abrirDep(b.dataset.dm); });
+  $('depPctChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-p]'); if (!b || bloqueado()) return;
+    S.data.ajustes.dep_porcentaje = +b.dataset.p;
+    encolar({ t: 'ajustes', row: { dep_porcentaje: +b.dataset.p } });
+    pintarDepre(); toast(`Te vamos a sugerir apartar el ${b.dataset.p}%`);
+  });
 
   // ------------------------------------------------------------------
   // GASTOS
@@ -828,7 +1016,7 @@
     } else if (!recordatorio && antes) {
       desactivarPush().catch(() => {});
     }
-    S.data.ajustes = { objetivo: obj, dias_trabajo: diasSel, vehiculo: vehSel, recordatorio };
+    S.data.ajustes = { ...S.data.ajustes, objetivo: obj, dias_trabajo: diasSel, vehiculo: vehSel, recordatorio };
     encolar({ t: 'ajustes', row: { objetivo: obj, dias_trabajo: diasSel, vehiculo: vehSel, recordatorio } });
     cerrar('dlgAjustes');
     toast(recordatorio && !antes ? `Listo: te recordamos a las ${recordatorio}` : `Objetivo del mes: ${fmt(obj)}`);
@@ -866,6 +1054,7 @@
     Object.keys(S.data.ingresos).sort().forEach(f => { const x = S.data.ingresos[f]; filas.push(['ingreso', f, x.uber, x.cabify, C.totalDia(x), x.horas || '', x.viajes || '', x.km || '', '', '', '']); });
     [...S.data.gastos].sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach(g => filas.push(['gasto', g.fecha, '', '', '', '', '', '', g.categoria, g.monto, g.nota || '']));
     S.data.fijos.forEach(f => filas.push(['gasto_fijo_' + f.periodo, '', '', '', '', '', '', '', f.nombre, f.monto, '']));
+    Object.keys(S.data.dep || {}).sort().forEach(m => { const x = S.data.dep[m]; filas.push(['depreciacion', m, '', '', x.ingresos, '', '', '', x.aporto ? `aportó ${x.porcentaje}%` : 'no aportó', x.monto, '']); });
     const csv = '﻿' + filas.map(r => r.map(v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(';')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `recaudo-${hoyISO()}.csv`; a.click();
@@ -946,6 +1135,7 @@
     await vaciarCola();
     await refrescarCuenta();
     try { if (await descargar()) pintar(); } catch (e) { if (!esRed(e)) { console.error(e); toast('No se pudieron traer tus datos'); } }
+    pintarDepDot(); setTimeout(avisarDep, 900);
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   }
   function mostrarAuth(m) { $('app').hidden = true; $('auth').hidden = false; setModo(m || 'login'); }
@@ -955,7 +1145,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || !S.user) return;
     if (S.view === 'inicio') pintar();               // por si cambió el día
-    vaciarCola(); refrescarCuenta();
+    vaciarCola(); refrescarCuenta(); setTimeout(avisarDep, 900);
   });
 
   async function arranque() {

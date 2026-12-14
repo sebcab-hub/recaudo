@@ -109,3 +109,12 @@ Las funciones del servidor están en `supabase/functions/`. Si las cambiás, se 
 - El "Ingreso mensual recurrente" del panel ya descuenta los precios especiales.
 - **Botón Instalar**: arriba en la app (y en la pantalla de ingreso). En Android/PC Chrome o Edge instala directo; en iPhone, Samsung, Firefox o si el link se abrió dentro de WhatsApp/Instagram muestra los pasos exactos (con botón "Abrir en Chrome"). Desaparece cuando la app ya está instalada.
 - Migración aplicada: `migracion-005-descuentos.sql`.
+
+## Gráficas, depreciación y landing (diciembre 2026)
+- **Resumen**: al tocar una barra (o pasar el cursor en la PC) aparece el monto de ese día o mes, con Uber y Cabify por separado. Queda fijo hasta que tocás otra.
+- **Depreciación del vehículo** (5ª pestaña): al cerrar cada mes la app muestra lo que ingresó el conductor (sin descontar gastos) y le sugiere apartar el 10% (puede elegir 5, 10, 15 o 20% y cambiar el % sugerido). Acepta o rechaza; la app arma la caja de ahorro: total, meses en que aportó y en que no, gráfica mes a mes y proyección a 1, 3 y 4 años.
+  - El aviso aparece el último día del mes apenas carga ese día, o al abrir la app si quedó algún mes sin decidir (una vez por día). La pestaña muestra un punto rojo mientras haya meses pendientes.
+  - Tocando un mes de la lista se puede cambiar la decisión.
+  - Leyenda: la app no guarda ni mueve dinero; separar y ahorrar es responsabilidad del conductor.
+  - Migración: `migracion-006-depreciacion.sql` (tabla `depreciacion` + `ajustes.dep_porcentaje`).
+- **Landing para promocionar**: https://sebcab-hub.github.io/recaudo/conoce/ — con capturas reales. El precio, los días de prueba y el botón de WhatsApp se toman solos de la configuración del panel.
